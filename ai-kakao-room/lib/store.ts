@@ -1,0 +1,191 @@
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { promises as fs } from "fs";
+import path from "path";
+import { DEFAULT_SETTINGS, Message, Post, PostStatus, Settings } from "./types";
+
+/**
+ * 저장소: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY 가 있으면 Supabase(Postgres),
+ * 없으면 로컬 JSON 파일(.data/db.json, Vercel에서는 /tmp — 재시작 시 사라짐).
+ */
+export interface Store {
+  kind: "supabase" | "file";
+  listPosts(): Promise<Post[]>;
+  getPost(id: string): Promise<Post | null>;
+  createPost(p: Post): Promise<Post>;
+  /** expect 를 주면 현재 상태가 expect 일 때만 바꾼다(작업 선점용). 못 바꾸면 null */
+  updatePost(id: string, patch: Partial<Post>, expect?: PostStatus | PostStatus[]): Promise<Post | null>;
+  deletePost(id: string): Promise<void>;
+  listMessages(limit?: number): Promise<Message[]>;
+  addMessage(m: Message): Promise<Message>;
+  updateMessage(id: string, patch: Partial<Message>, expectState?: Message["state"]): Promise<Message | null>;
+  getSettings(): Promise<Settings>;
+  saveSettings(patch: Partial<Settings>): Promise<Settings>;
+}
+
+export function newId() {
+  return crypto.randomUUID();
+}
+export function now() {
+  return new Date().toISOString();
+}
+
+// ───────────────────────── Supabase ─────────────────────────
+class SupabaseStore implements Store {
+  kind = "supabase" as const;
+  constructor(private db: SupabaseClient) {}
+
+  private ok<T>(res: { data: T; error: unknown }): T {
+    if (res.error) throw new Error("Supabase 오류: " + JSON.stringify(res.error));
+    return res.data;
+  }
+  async listPosts() {
+    return this.ok(await this.db.from("posts").select("*").order("created_at", { ascending: false })) as Post[];
+  }
+  async getPost(id: string) {
+    const r = this.ok(await this.db.from("posts").select("*").eq("id", id).maybeSingle());
+    return (r as Post) ?? null;
+  }
+  async createPost(p: Post) {
+    return this.ok(await this.db.from("posts").insert(p).select().single()) as Post;
+  }
+  async updatePost(id: string, patch: Partial<Post>, expect?: PostStatus | PostStatus[]) {
+    let q = this.db.from("posts").update({ ...patch, updated_at: now() }).eq("id", id);
+    if (expect) q = Array.isArray(expect) ? q.in("status", expect) : q.eq("status", expect);
+    const rows = this.ok(await q.select()) as Post[];
+    return rows[0] ?? null;
+  }
+  async deletePost(id: string) {
+    this.ok(await this.db.from("posts").delete().eq("id", id));
+  }
+  async listMessages(limit = 300) {
+    const rows = this.ok(
+      await this.db.from("messages").select("*").order("created_at", { ascending: false }).limit(limit),
+    ) as Message[];
+    return rows.reverse();
+  }
+  async addMessage(m: Message) {
+    return this.ok(await this.db.from("messages").insert(m).select().single()) as Message;
+  }
+  async updateMessage(id: string, patch: Partial<Message>, expectState?: Message["state"]) {
+    let q = this.db.from("messages").update(patch).eq("id", id);
+    if (expectState !== undefined) q = expectState === null ? q.is("state", null) : q.eq("state", expectState);
+    const rows = this.ok(await q.select()) as Message[];
+    return rows[0] ?? null;
+  }
+  async getSettings() {
+    const r = this.ok(await this.db.from("settings").select("value").eq("key", "main").maybeSingle()) as
+      | { value: Settings }
+      | null;
+    return { ...DEFAULT_SETTINGS, ...(r?.value ?? {}) };
+  }
+  async saveSettings(patch: Partial<Settings>) {
+    const merged = { ...(await this.getSettings()), ...patch };
+    this.ok(await this.db.from("settings").upsert({ key: "main", value: merged }));
+    return merged;
+  }
+}
+
+// ───────────────────────── Local JSON file ─────────────────────────
+interface FileDB {
+  posts: Post[];
+  messages: Message[];
+  settings: Partial<Settings>;
+}
+
+class FileStore implements Store {
+  kind = "file" as const;
+  private lock: Promise<unknown> = Promise.resolve();
+  constructor(private file: string) {}
+
+  private async read(): Promise<FileDB> {
+    try {
+      return JSON.parse(await fs.readFile(this.file, "utf8"));
+    } catch {
+      return { posts: [], messages: [], settings: {} };
+    }
+  }
+  private async write(db: FileDB) {
+    await fs.mkdir(path.dirname(this.file), { recursive: true });
+    const tmp = this.file + ".tmp";
+    await fs.writeFile(tmp, JSON.stringify(db, null, 1));
+    await fs.rename(tmp, this.file);
+  }
+  /** 프로세스 내 직렬화로 읽기-수정-쓰기 경쟁을 막는다 */
+  private tx<T>(fn: (db: FileDB) => T | Promise<T>, save = true): Promise<T> {
+    const run = this.lock.then(async () => {
+      const db = await this.read();
+      const out = await fn(db);
+      if (save) await this.write(db);
+      return out;
+    });
+    this.lock = run.catch(() => undefined);
+    return run;
+  }
+  listPosts() {
+    return this.tx((db) => [...db.posts].sort((a, b) => b.created_at.localeCompare(a.created_at)), false);
+  }
+  getPost(id: string) {
+    return this.tx((db) => db.posts.find((p) => p.id === id) ?? null, false);
+  }
+  createPost(p: Post) {
+    return this.tx((db) => {
+      db.posts.push(p);
+      return p;
+    });
+  }
+  updatePost(id: string, patch: Partial<Post>, expect?: PostStatus | PostStatus[]) {
+    return this.tx((db) => {
+      const p = db.posts.find((x) => x.id === id);
+      if (!p) return null;
+      if (expect && !(Array.isArray(expect) ? expect : [expect]).includes(p.status)) return null;
+      Object.assign(p, patch, { updated_at: now() });
+      return { ...p };
+    });
+  }
+  deletePost(id: string) {
+    return this.tx((db) => {
+      db.posts = db.posts.filter((p) => p.id !== id);
+    });
+  }
+  listMessages(limit = 300) {
+    return this.tx((db) => db.messages.slice(-limit), false);
+  }
+  addMessage(m: Message) {
+    return this.tx((db) => {
+      db.messages.push(m);
+      return m;
+    });
+  }
+  updateMessage(id: string, patch: Partial<Message>, expectState?: Message["state"]) {
+    return this.tx((db) => {
+      const m = db.messages.find((x) => x.id === id);
+      if (!m) return null;
+      if (expectState !== undefined && m.state !== expectState) return null;
+      Object.assign(m, patch);
+      return { ...m };
+    });
+  }
+  getSettings() {
+    return this.tx((db) => ({ ...DEFAULT_SETTINGS, ...db.settings }), false);
+  }
+  saveSettings(patch: Partial<Settings>) {
+    return this.tx((db) => {
+      db.settings = { ...db.settings, ...patch };
+      return { ...DEFAULT_SETTINGS, ...db.settings };
+    });
+  }
+}
+
+let cached: Store | null = null;
+export function store(): Store {
+  if (cached) return cached;
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (url && key) {
+    cached = new SupabaseStore(createClient(url, key, { auth: { persistSession: false } }));
+  } else {
+    const dir = process.env.VERCEL ? "/tmp/ai-kakao-room" : path.join(process.cwd(), ".data");
+    cached = new FileStore(path.join(dir, "db.json"));
+  }
+  return cached;
+}

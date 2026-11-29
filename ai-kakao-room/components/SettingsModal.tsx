@@ -1,0 +1,134 @@
+"use client";
+
+import { useState } from "react";
+import type { AppState } from "./App";
+
+interface Props {
+  state: AppState;
+  onClose: () => void;
+  onSaved: () => void;
+  toast: (t: string) => void;
+}
+
+function Row({ on, name, desc, envs }: { on: boolean; name: string; desc: string; envs: string }) {
+  return (
+    <div className="int-row">
+      <span className={`int-dot ${on ? "on" : ""}`} />
+      <div>
+        <div className="int-name">
+          {name} <span className="int-state">{on ? "연결됨" : "미연결"}</span>
+        </div>
+        <div className="int-desc">{desc}</div>
+        {!on && <code className="int-env">{envs}</code>}
+      </div>
+    </div>
+  );
+}
+
+export default function SettingsModal({ state, onClose, onSaved, toast }: Props) {
+  const [f, setF] = useState({ ...state.settings });
+  const i = state.integrations;
+
+  async function save() {
+    await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    onSaved();
+    onClose();
+  }
+
+  async function testKakao() {
+    const r = await fetch("/api/kakao/test", { method: "POST" });
+    const j = await r.json();
+    toast(j.ok ? "카톡 '나와의 채팅'으로 보냈어요 🔔" : j.error || "실패");
+  }
+
+  const field = (k: keyof typeof f, label: string, multi = false, ph = "") => (
+    <label className="field">
+      <span>{label}</span>
+      {multi ? (
+        <textarea value={String(f[k] ?? "")} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      ) : (
+        <input value={String(f[k] ?? "")} placeholder={ph} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      )}
+    </label>
+  );
+
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <b>⚙️ 설정</b>
+          <button className="close" onClick={onClose} aria-label="닫기">
+            ✕
+          </button>
+        </div>
+        <div className="modal-body">
+          <h3 className="sec">🏢 브랜드 정보 (AI 팀원들이 참고해요)</h3>
+          {field("brand_name", "브랜드 이름")}
+          {field("brand_desc", "브랜드 소개 / 상품·서비스", true, "무엇을 파는지, 강점, 가격, 링크 등")}
+          {field("target", "타깃 고객")}
+          {field("tone", "말투 / 톤")}
+          {field("banned_words", "금지어 / 주의사항", true, "예: 최고, 1등, 무조건 (과장 표현)")}
+
+          <h3 className="sec">🔌 연결 상태</h3>
+          <Row
+            on={i.claude}
+            name="Claude AI (팀원 두뇌)"
+            desc={i.claude ? `모델: ${state.model}` : "키가 없어서 데모 모드(가짜 응답)로 돌아가요."}
+            envs="ANTHROPIC_API_KEY"
+          />
+          <Row
+            on={i.supabase}
+            name="Supabase (영구 저장)"
+            desc={i.supabase ? "글·대화가 DB에 저장돼요." : "지금은 파일에 저장 중이에요(배포 환경에선 사라질 수 있음)."}
+            envs="SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY"
+          />
+          <Row on={i.threads} name="스레드 자동 발행" desc="Meta Threads API로 승인 즉시 발행" envs="THREADS_ACCESS_TOKEN, THREADS_USER_ID" />
+          <Row on={i.instagram} name="인스타 자동 발행" desc="카드뉴스 이미지를 자동 생성해 캐러셀로 발행" envs="IG_ACCESS_TOKEN, IG_USER_ID" />
+          <Row
+            on={i.webhook}
+            name="자동화 웹훅 (Make·Zapier·n8n)"
+            desc="발행 시 글 데이터를 웹훅으로 전송 — 네이버/티스토리 자동화나 구글시트 기록 등에 활용"
+            envs="PUBLISH_WEBHOOK_URL"
+          />
+          <div className="int-row">
+            <span className="int-dot" />
+            <div>
+              <div className="int-name">네이버 블로그 · 티스토리</div>
+              <div className="int-desc">
+                두 곳 모두 공식 글쓰기 API가 종료돼서, 승인 후 [복사 → 글쓰기 열기 → 발행했어요] 3번 클릭으로 마무리해요.
+              </div>
+            </div>
+          </div>
+          <Row
+            on={i.kakao && i.kakao_linked}
+            name="카카오톡 알림 (나에게 보내기)"
+            desc={
+              !i.kakao
+                ? "승인 요청·발행 완료를 내 카톡으로 받아요."
+                : i.kakao_linked
+                  ? "승인 요청·발행 완료를 내 카톡 '나와의 채팅'으로 보내요."
+                  : "아래 [카카오 연결] 버튼으로 로그인 한 번만 해주세요."
+            }
+            envs="KAKAO_REST_API_KEY"
+          />
+          {i.kakao && (
+            <div className="kakao-btns">
+              <a className="btn kakao" href="/api/kakao/login">
+                💛 카카오 {i.kakao_linked ? "다시 연결" : "연결"}
+              </a>
+              {i.kakao_linked && <button onClick={testKakao}>🔔 테스트 알림</button>}
+            </div>
+          )}
+          <Row on={i.password} name="입장 비밀번호" desc="링크를 아는 사람이 AI 비용을 쓰지 못하게 막아요." envs="APP_PASSWORD" />
+          <p className="hint">환경변수는 Vercel → Project → Settings → Environment Variables 에서 넣고 재배포하면 적용돼요. 자세한 방법은 README 참고.</p>
+        </div>
+        <div className="modal-foot">
+          <button className="btn-approve" onClick={save}>
+            💾 저장
+          </button>
+          <button onClick={onClose}>닫기</button>
+        </div>
+      </div>
+    </div>
+  );
+}
