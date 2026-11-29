@@ -42,13 +42,35 @@ export interface Post {
   updated_at: string;
 }
 
-export type Sender = "ceo" | "pm" | "writer" | "reviewer" | "designer" | "publisher" | "system";
+/** "ceo" | "system" | 멤버 AI의 id (예: "gpt", "claude") */
+export type Sender = string;
+
+/** 콘텐츠 작업에서 AI가 맡는 역할 */
+export type Role = "pm" | "writer" | "reviewer" | "designer" | "publisher";
+
+export type ProviderId = "openai" | "anthropic" | "gemini" | "xai" | "deepseek" | "perplexity" | "openrouter";
+
+/** 단톡방에 초대된 AI */
+export interface Member {
+  id: string;
+  name: string;
+  provider: ProviderId;
+  /** 비우면 그 회사의 최신 모델을 자동 선택 */
+  model: string;
+  persona: string;
+  active: boolean;
+}
+
+export type RoomMode = "free" | "debate" | "brainstorm" | "work";
 
 export interface Message {
   id: string;
   sender: Sender;
   text: string;
-  kind: "text" | "draft" | "review" | "design" | "approval" | "published";
+  /** text: 대화, task: 대표의 콘텐츠 제작 지시, continue/stop: 대화 제어 */
+  kind: "text" | "task" | "continue" | "stop" | "draft" | "review" | "design" | "approval" | "published";
+  /** 콘텐츠 작업 중 이 AI가 맡은 역할(대화 메시지는 null) */
+  role?: Role | null;
   post_id: string | null;
   /** 대표 메시지 처리 상태: pending → processing → done */
   state: "pending" | "processing" | "done" | null;
@@ -61,6 +83,10 @@ export interface Settings {
   target: string;
   tone: string;
   banned_words: string;
+  members?: Member[];
+  roles?: Partial<Record<Role, string>>;
+  max_turns?: number;
+  room_mode?: RoomMode;
   kakao_access_token?: string;
   kakao_refresh_token?: string;
   kakao_expires_at?: number;

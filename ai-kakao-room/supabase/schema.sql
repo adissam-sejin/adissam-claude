@@ -24,6 +24,7 @@ create table if not exists messages (
   sender text not null,
   text text not null default '',
   kind text not null default 'text',
+  role text,
   post_id uuid references posts(id) on delete set null,
   state text,
   created_at timestamptz not null default now()
@@ -36,7 +37,16 @@ create table if not exists settings (
   value jsonb not null default '{}'
 );
 
+create table if not exists locks (
+  name text primary key,
+  until timestamptz not null default 'epoch'
+);
+
+-- 예전 버전에서 업그레이드하는 경우
+alter table messages add column if not exists role text;
+
 -- 서버(service_role 키)만 접근하도록 RLS 켜고 정책은 만들지 않습니다.
 alter table posts enable row level security;
 alter table messages enable row level security;
 alter table settings enable row level security;
+alter table locks enable row level security;

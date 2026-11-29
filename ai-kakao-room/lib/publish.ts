@@ -11,7 +11,6 @@ export interface PublishResult {
 
 export function integrationStatus() {
   return {
-    claude: !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
     supabase: !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
     threads: !!process.env.THREADS_ACCESS_TOKEN,
     instagram: !!(process.env.IG_ACCESS_TOKEN && process.env.IG_USER_ID),

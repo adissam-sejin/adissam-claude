@@ -10,7 +10,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!post) return NextResponse.json({ error: "글을 찾을 수 없어요" }, { status: 404 });
   const label = `[${PLATFORM_LABEL[post.platform]}] ${post.title}`;
   const ceoSay = (text: string) =>
-    s.addMessage({ id: newId(), sender: "ceo", text, kind: "text", post_id: post.id, state: "done", created_at: now() });
+    s.addMessage({ id: newId(), sender: "ceo", text, kind: "task", post_id: post.id, state: "done", created_at: now() });
   const sysSay = (text: string) =>
     s.addMessage({ id: newId(), sender: "system", text, kind: "text", post_id: post.id, state: null, created_at: now() });
 

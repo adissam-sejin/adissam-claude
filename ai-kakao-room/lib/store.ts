@@ -20,6 +20,9 @@ export interface Store {
   updateMessage(id: string, patch: Partial<Message>, expectState?: Message["state"]): Promise<Message | null>;
   getSettings(): Promise<Settings>;
   saveSettings(patch: Partial<Settings>): Promise<Settings>;
+  /** 여러 기기가 동시에 같은 AI 차례를 실행하지 않도록 잠금 */
+  claimLock(name: string, ms: number): Promise<boolean>;
+  releaseLock(name: string): Promise<void>;
 }
 
 export function newId() {
@@ -83,6 +86,21 @@ class SupabaseStore implements Store {
     this.ok(await this.db.from("settings").upsert({ key: "main", value: merged }));
     return merged;
   }
+  async claimLock(name: string, ms: number) {
+    await this.db.from("locks").upsert({ name, until: new Date(0).toISOString() }, { onConflict: "name", ignoreDuplicates: true });
+    const rows = this.ok(
+      await this.db
+        .from("locks")
+        .update({ until: new Date(Date.now() + ms).toISOString() })
+        .eq("name", name)
+        .lt("until", now())
+        .select(),
+    ) as unknown[];
+    return rows.length > 0;
+  }
+  async releaseLock(name: string) {
+    await this.db.from("locks").update({ until: new Date(0).toISOString() }).eq("name", name);
+  }
 }
 
 // ───────────────────────── Local JSON file ─────────────────────────
@@ -95,6 +113,16 @@ interface FileDB {
 class FileStore implements Store {
   kind = "file" as const;
   private lock: Promise<unknown> = Promise.resolve();
+  private locks = new Map<string, number>();
+  async claimLock(name: string, ms: number) {
+    const until = this.locks.get(name) ?? 0;
+    if (until > Date.now()) return false;
+    this.locks.set(name, Date.now() + ms);
+    return true;
+  }
+  async releaseLock(name: string) {
+    this.locks.delete(name);
+  }
   constructor(private file: string) {}
 
   private async read(): Promise<FileDB> {

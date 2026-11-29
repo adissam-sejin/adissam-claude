@@ -12,6 +12,7 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@supabase/supabase-js": "^2.119.2",
     "next": "15.5.29",
+    "openai": "^6.49.0",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "sharp": "^0.35.6"

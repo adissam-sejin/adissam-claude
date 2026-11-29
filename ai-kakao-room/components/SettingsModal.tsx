@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AppState } from "./App";
+import { PROVIDER_ORDER, PROVIDERS } from "@/lib/providers";
 
 interface Props {
   state: AppState;
@@ -69,13 +70,17 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
           {field("tone", "말투 / 톤")}
           {field("banned_words", "금지어 / 주의사항", true, "예: 최고, 1등, 무조건 (과장 표현)")}
 
-          <h3 className="sec">🔌 연결 상태</h3>
-          <Row
-            on={i.claude}
-            name="Claude AI (팀원 두뇌)"
-            desc={i.claude ? `모델: ${state.model}` : "키가 없어서 데모 모드(가짜 응답)로 돌아가요."}
-            envs="ANTHROPIC_API_KEY"
-          />
+          <h3 className="sec">🤖 AI 연결</h3>
+          {PROVIDER_ORDER.map((p) => (
+            <Row
+              key={p}
+              on={!!state.providers[p]}
+              name={`${PROVIDERS[p].label} (${PROVIDERS[p].company})`}
+              desc={state.providers[p] === "openrouter" ? "OpenRouter 키로 연결됨" : state.providers[p] ? "연결됨 — 👥 멤버에서 모델·성격을 바꿀 수 있어요" : "키를 넣으면 단톡방에 진짜로 참여해요"}
+              envs={PROVIDERS[p].envKey}
+            />
+          ))}
+          <h3 className="sec">🔌 기타 연결</h3>
           <Row
             on={i.supabase}
             name="Supabase (영구 저장)"

@@ -1,8 +1,9 @@
 "use client";
 
 import { Fragment, useEffect, useRef } from "react";
-import { AGENTS } from "@/lib/agents";
-import { Message, PLATFORM_EMOJI, PLATFORM_LABEL, Sender } from "@/lib/types";
+import { ROOM_MODE_LABEL } from "@/lib/agents";
+import { PROVIDERS, ROLE_LABEL } from "@/lib/providers";
+import { Member, Message, PLATFORM_EMOJI, PLATFORM_LABEL, RoomMode, Sender } from "@/lib/types";
 import type { AppState } from "./App";
 
 interface Props {
@@ -13,16 +14,22 @@ interface Props {
   error: string;
   draft: string;
   setDraft: (s: string) => void;
-  onSend: (t: string) => void;
+  onSend: (t: string, mode: "chat" | "task") => void;
+  onControl: (a: "continue" | "stop") => void;
+  onMembers: () => void;
+  onRoomMode: (m: RoomMode) => void;
+  sendMode: "chat" | "task";
+  setSendMode: (m: "chat" | "task") => void;
   onOpen: (id: string) => void;
   onAction: (id: string, action: string, extra?: Record<string, unknown>) => void;
   onRetry: () => void;
 }
 
-const SUGGESTIONS = [
-  "이번 주 신제품 출시 소식, 네이버랑 인스타용으로 써줘",
-  "연말 이벤트 홍보글 스레드에 올릴 거 3개만",
-  "우리 서비스 소개글 티스토리용으로 정리해줘",
+const SUGGESTIONS: { text: string; mode: "chat" | "task" }[] = [
+  { text: "다들 자기소개 한 번씩 해볼래? 어느 회사 AI인지, 뭘 잘하는지!", mode: "chat" },
+  { text: "연말 매출 올릴 마케팅 아이디어 각자 하나씩 내고 서로 평가해줘", mode: "chat" },
+  { text: "@Perplexity 요즘 SNS 마케팅 트렌드 찾아봐 줘", mode: "chat" },
+  { text: "연말 할인 이벤트 홍보글 네이버랑 인스타용으로 써줘", mode: "task" },
 ];
 
 function time(iso: string) {
@@ -61,17 +68,44 @@ function cleanStream(t: string) {
   return t.replace(/^\s*제목\s*[:：]\s*/, "📝 ").replace(/\n-{3,}\n?/g, "\n\n");
 }
 
-function Avatar({ sender }: { sender: Sender }) {
-  const a = (AGENTS as Record<string, { emoji: string; color: string }>)[sender];
+export function memberOf(sender: Sender, members: Member[]) {
+  return members.find((m) => m.id === sender);
+}
+
+export function Avatar({ sender, members, size }: { sender: Sender; members: Member[]; size?: number }) {
+  const m = memberOf(sender, members);
+  const style: React.CSSProperties = size ? { width: size, height: size, fontSize: size * 0.38, borderRadius: size * 0.38 } : {};
+  if (sender === "publisher")
+    return (
+      <div className="avatar" style={{ background: "#495057", ...style }}>
+        🚀
+      </div>
+    );
+  if (!m)
+    return (
+      <div className="avatar" style={{ background: "#adb5bd", ...style }}>
+        🤖
+      </div>
+    );
+  const p = PROVIDERS[m.provider];
   return (
-    <div className="avatar" style={{ background: a?.color ?? "#999" }}>
-      {a?.emoji ?? "🤖"}
+    <div className="avatar ai" style={{ background: p.color, ...style }} title={`${m.name} · ${p.company}`}>
+      {p.short}
     </div>
   );
 }
 
+function displayName(m: Message, members: Member[]) {
+  if (m.sender === "publisher") return "발행봇";
+  const mem = memberOf(m.sender, members);
+  const name = mem?.name ?? "나간 AI";
+  return m.role ? `${name} · ${ROLE_LABEL[m.role]}` : name;
+}
+
 export default function Chat(props: Props) {
-  const { state, streaming, typing, busy, error, draft, setDraft, onSend, onOpen, onAction, onRetry } = props;
+  const { state, streaming, typing, busy, error, draft, setDraft, onSend, onOpen, onAction, onRetry, onControl, onMembers, onRoomMode, sendMode, setSendMode } = props;
+  const members = state.settings.members ?? [];
+  const active = members.filter((m) => m.active && (state.demo || state.providers[m.provider]));
   const listRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const msgs = streaming ? [...state.messages, streaming] : state.messages;
@@ -100,15 +134,23 @@ export default function Chat(props: Props) {
     <div className="chat">
       <div className="chat-head">
         <div className="chat-title">
-          AI 콘텐츠팀 <span className="cnt">6</span>
+          AI 단톡방 <span className="cnt">{active.length + 1}</span>
         </div>
-        <div className="members">
-          {Object.entries(AGENTS).map(([k, a]) => (
-            <span key={k} className="member" title={`${a.name} · ${a.role}`} style={{ background: a.color }}>
-              {a.emoji}
+        <select className="mode-select" value={state.settings.room_mode ?? "free"} onChange={(e) => onRoomMode(e.target.value as RoomMode)} title="대화 방식">
+          {(Object.keys(ROOM_MODE_LABEL) as RoomMode[]).map((k) => (
+            <option key={k} value={k}>
+              {ROOM_MODE_LABEL[k]}
+            </option>
+          ))}
+        </select>
+        <button className="members" onClick={onMembers} title="AI 초대 / 관리">
+          {active.slice(0, 6).map((m) => (
+            <span key={m.id} className="member" style={{ background: PROVIDERS[m.provider].color }}>
+              {PROVIDERS[m.provider].short}
             </span>
           ))}
-        </div>
+          <span className="member add">＋</span>
+        </button>
       </div>
 
       <div
@@ -128,16 +170,17 @@ export default function Chat(props: Props) {
           <div className="empty-chat">
             <div className="empty-emoji">👋</div>
             <p>
-              대표님, 무엇을 만들까요?
+              ChatGPT · Claude · Gemini · Grok · DeepSeek · Perplexity
               <br />
-              지시만 하시면 AI 팀원들이 서로 대화하면서
+              여러 회사 AI가 한 방에 모였어요. 말을 걸면 서로 이어받아 대화해요.
               <br />
-              작성 → 검수 → 디자인 → 승인요청 → 발행까지 진행해요.
+              <b>@이름</b>으로 특정 AI만 부를 수도 있어요.
             </p>
             <div className="suggest">
               {SUGGESTIONS.map((s) => (
-                <button key={s} onClick={() => onSend(s)}>
-                  {s}
+                <button key={s.text} onClick={() => onSend(s.text, s.mode)}>
+                  {s.mode === "task" ? "📝 " : "💬 "}
+                  {s.text}
                 </button>
               ))}
             </div>
@@ -147,7 +190,7 @@ export default function Chat(props: Props) {
         {msgs.map((m, i) => {
           const prev = msgs[i - 1];
           const newDay = !prev || new Date(prev.created_at).toDateString() !== new Date(m.created_at).toDateString();
-          const sameSender = prev && !newDay && prev.sender === m.sender && m.sender !== "system";
+          const sameSender = prev && !newDay && prev.sender === m.sender && m.sender !== "system" && (prev.role ?? null) === (m.role ?? null);
           const post = postById(m.post_id);
           const isStreaming = streaming?.id === m.id;
 
@@ -193,7 +236,6 @@ export default function Chat(props: Props) {
             );
           }
 
-          const agent = (AGENTS as Record<string, { name: string }>)[m.sender];
           if (m.kind === "draft") {
             const plat = post?.platform;
             content = (
@@ -242,9 +284,9 @@ export default function Chat(props: Props) {
             <Fragment key={m.id}>
               {newDay && <div className="day">{dayLabel(m.created_at)}</div>}
               <div className={`row other ${sameSender ? "cont" : ""}`}>
-                {sameSender ? <div className="avatar-space" /> : <Avatar sender={m.sender} />}
+                {sameSender ? <div className="avatar-space" /> : <Avatar sender={m.sender} members={members} />}
                 <div className="col">
-                  {!sameSender && <div className="name">{agent?.name ?? m.sender}</div>}
+                  {!sameSender && <div className="name">{displayName(m, members)}</div>}
                   <div className="bubble-line">
                     {content}
                     {!isStreaming && <span className="meta">{time(m.created_at)}</span>}
@@ -257,9 +299,9 @@ export default function Chat(props: Props) {
 
         {typing && (
           <div className="row other">
-            <Avatar sender={typing} />
+            <Avatar sender={typing} members={members} />
             <div className="col">
-              <div className="name">{(AGENTS as Record<string, { name: string }>)[typing]?.name}</div>
+              <div className="name">{typing === "publisher" ? "발행봇" : memberOf(typing, members)?.name}</div>
               <div className="bubble typing">
                 <i />
                 <i />
@@ -279,23 +321,50 @@ export default function Chat(props: Props) {
         </div>
       </div>
 
+      <div className="composer-tools">
+        <div className="send-mode">
+          <button className={sendMode === "chat" ? "on" : ""} onClick={() => setSendMode("chat")}>
+            💬 AI들과 대화
+          </button>
+          <button className={sendMode === "task" ? "on" : ""} onClick={() => setSendMode("task")}>
+            📝 콘텐츠 제작
+          </button>
+        </div>
+        {busy ? (
+          <button className="ctl" onClick={() => onControl("stop")}>
+            ⏹ 그만
+          </button>
+        ) : (
+          state.messages.some((m) => m.sender !== "ceo" && m.sender !== "system" && !m.role) && (
+            <button className="ctl" onClick={() => onControl("continue")}>
+              🔁 더 얘기해
+            </button>
+          )
+        )}
+      </div>
       <form
         className="composer"
         onSubmit={(e) => {
           e.preventDefault();
-          onSend(draft);
+          onSend(draft, sendMode);
         }}
       >
         <textarea
           id="chat-input"
           value={draft}
           rows={1}
-          placeholder={busy ? "AI 팀원들이 일하는 중… 추가 지시도 가능해요" : "팀에게 지시하기 (예: 크리스마스 이벤트 인스타 글 써줘)"}
+          placeholder={
+            sendMode === "task"
+              ? "콘텐츠 지시 (예: 크리스마스 이벤트 인스타 글 써줘)"
+              : busy
+                ? "AI들이 대화 중… 끼어들어도 돼요"
+                : "AI들에게 말 걸기 (@Claude 처럼 특정 AI만 부르기)"
+          }
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              onSend(draft);
+              onSend(draft, sendMode);
             }
           }}
         />

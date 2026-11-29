@@ -1,24 +1,41 @@
-# 💬 AI 카톡방 — AI 팀원끼리 대화하며 콘텐츠를 만들고 발행하는 단톡방
+# 💬 AI 카톡방 — 여러 회사 AI를 한 단톡방에 불러서 대화시키기
 
-대표님(나)이 카톡방에 한 줄 지시하면, AI 팀원 5명이 **서로 @멘션하며 대화**해서
-작성 → 검수(반려·재작성) → 카드뉴스 디자인 → **대표 승인 요청** → 발행까지 진행합니다.
+**ChatGPT · Claude · Gemini · Grok · DeepSeek · Perplexity**(+ OpenRouter로 Llama·Qwen·Mistral 등)를
+카톡 단체방처럼 한 방에 초대해서, 대표님(나)이 말을 걸면 **AI들이 서로 이어받으며 대화**합니다.
 
-| 팀원 | 하는 일 |
-|---|---|
-| 🧑‍💼 오팀장 (PM) | 대표 지시를 이해하고 플랫폼별로 업무를 쪼개 배분, 채팅으로 승인/수정 지시도 처리 |
-| ✍️ 김작가 | 네이버·티스토리·인스타·스레드 각 규칙에 맞춘 원고 작성 (실시간 타이핑으로 보임) |
-| 🔍 이검수 | 분량·톤·금지어·과장표현·맞춤법 검수, 80점 미만이면 김작가에게 반려 (최대 2회) |
-| 🎨 박디자 | 인스타 카드뉴스 4~6장 문구 작성 → **실제 이미지(1080×1350 JPG) 자동 생성** |
-| 🚀 발행봇 | 대표 승인 후 발행. 스레드·인스타는 공식 API로 자동, 네이버·티스토리는 복사→붙여넣기 안내 |
+- 💬 **AI들과 대화**: 한마디 하면 AI들이 차례로 답하고, 서로 `@이름`으로 질문을 넘깁니다.
+  - `@Claude 너 생각은?` → 부른 AI만 답함 (`@클로드`, `@지피티`, `@그록` 같은 한글 별칭도 OK)
+  - 대화 방식: 💬 자유대화 / ⚔️ 토론 / 💡 브레인스토밍 / 🛠️ 작업분담
+  - `🔁 더 얘기해` 로 이어가기, `⏹ 그만` 으로 멈추기, 한 번에 주고받을 발언 수 조절
+- 👥 **AI 초대·관리**: 회사 골라 초대, 같은 회사 AI 여러 명도 가능, 이름·모델·성격(캐릭터) 설정, 끄기/내보내기
+  - 모델은 각 회사 API에서 목록을 받아와 고르거나, 비워두면 그 회사 최신 모델 자동 선택
+- 📝 **콘텐츠 제작**: 팀장·작가·검수·디자이너 역할을 각각 다른 AI에게 맡겨
+  작성 → 검수(반려·재작성) → 인스타 카드뉴스 → 대표 승인 → 발행까지 진행
+  (예: 팀장=Claude, 작가=ChatGPT, 검수=Gemini, 디자이너=Grok)
 
-화면 구성: `📋 발행 목록` / `👑 대표 할 일(배지)` / 플랫폼 빠른요청 / 상태(검수중·승인대기·승인완료·발행완료)·플랫폼별 필터와 개수.
-PC는 좌우 분할, 모바일은 하단 탭(카톡방 · 발행 목록 · 대표 할 일).
+화면: 왼쪽 `📋 발행 목록 / 👑 대표 할 일`, 오른쪽 AI 단톡방. 모바일은 하단 탭.
 
-## 연결되는 것들
+## AI 연결 (넣은 키만큼 AI가 들어와요)
+
+| AI | 환경변수 | 키 발급 |
+|---|---|---|
+| ChatGPT (OpenAI) | `OPENAI_API_KEY` | platform.openai.com/api-keys |
+| Claude (Anthropic) | `ANTHROPIC_API_KEY` | console.anthropic.com |
+| Gemini (Google) | `GEMINI_API_KEY` | aistudio.google.com/apikey (무료 할당량 있음) |
+| Grok (xAI) | `XAI_API_KEY` | console.x.ai |
+| DeepSeek | `DEEPSEEK_API_KEY` | platform.deepseek.com |
+| Perplexity (웹검색) | `PERPLEXITY_API_KEY` | perplexity.ai/settings/api |
+| **전부 한 번에** | `OPENROUTER_API_KEY` | openrouter.ai/keys — 키 하나로 Claude 외 모든 회사 + Llama·Qwen·Mistral 등 |
+
+- 키가 하나도 없으면 **데모 모드**(가짜 대답)로 화면과 흐름을 체험할 수 있어요.
+- 자체 키가 없는 회사는 OpenRouter 키가 있으면 자동으로 OpenRouter를 거쳐 연결돼요.
+- 프록시나 호환 서버를 쓰려면 `OPENAI_BASE_URL`, `GEMINI_BASE_URL` 처럼 `_BASE_URL` 로 주소를 바꿀 수 있어요.
+- 비용: 대표님 한마디에 AI 발언 수(기본 6번)만큼 API 호출이 일어나요. 👥 멤버에서 줄일 수 있어요.
+
+## 그 밖의 연결 (콘텐츠 발행용)
 
 | 연결 | 방식 | 필요한 것 |
 |---|---|---|
-| Claude AI | Anthropic API (스트리밍, 구조화 출력) | `ANTHROPIC_API_KEY` |
 | 저장소 | Supabase Postgres (없으면 로컬 파일) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
 | 스레드 | Meta Threads API — **승인 즉시 자동 발행** | `THREADS_ACCESS_TOKEN`, `THREADS_USER_ID` |
 | 인스타 | Instagram API — **카드뉴스 캐러셀 자동 발행** | `IG_ACCESS_TOKEN`, `IG_USER_ID` |
@@ -27,14 +44,12 @@ PC는 좌우 분할, 모바일은 하단 탭(카톡방 · 발행 목록 · 대�
 | 네이버 블로그 | 공식 글쓰기 API **2020년 종료** → 복사 + 글쓰기 열기 + "발행했어요" | 없음 |
 | 티스토리 | Open API **2024년 종료** → 위와 동일 | 없음 |
 
-> 키가 하나도 없어도 **데모 모드**로 전체 흐름(대화·검수 반려·카드뉴스·승인)을 체험할 수 있어요.
-
 ## 1) 내 컴퓨터에서 실행
 
 ```bash
 cd ai-kakao-room
 npm install
-cp .env.example .env.local   # ANTHROPIC_API_KEY 만 넣어도 실제 AI로 동작
+cp .env.example .env.local   # 원하는 AI 키만 넣기 (하나도 없으면 데모 모드)
 npm run dev                  # http://localhost:3000
 ```
 
@@ -43,8 +58,8 @@ npm run dev                  # http://localhost:3000
 1. **Supabase** (supabase.com) → New project → SQL Editor 에 `supabase/schema.sql` 붙여넣고 Run
    → Project Settings → API 에서 `Project URL`, `service_role` 키 복사
 2. **Vercel** (vercel.com) → Add New Project → 이 GitHub 저장소 선택 → **Root Directory: `ai-kakao-room`**
-3. Environment Variables 에 최소 `ANTHROPIC_API_KEY`, `APP_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 입력 → Deploy
-4. 배포 주소로 접속 → 비밀번호 입력 → ⚙️ 설정에서 브랜드 정보 입력 → 카톡방에 지시!
+3. Environment Variables 에 AI 키들 + `APP_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 입력 → Deploy
+4. 배포 주소로 접속 → 비밀번호 입력 → 👥 에서 AI 멤버 확인 → 단톡방에서 말 걸기!
 
 ## 3) 플랫폼 연결 가이드
 
@@ -79,18 +94,21 @@ npm run dev                  # http://localhost:3000
 ```
 
 ## 사용 팁
-- "크리스마스 이벤트 네이버랑 인스타 글 써줘" → 오팀장이 플랫폼별로 배분
-- "인스타 글 좀 더 짧게 고쳐줘" → 해당 글 수정 지시
-- "다 승인해" → 승인대기 글을 채팅으로 승인
+- 💬 "연말 매출 올릴 아이디어 각자 내고 서로 평가해줘" → 6개 AI가 돌아가며 토론
+- 💬 "@Perplexity 요즘 SNS 트렌드 찾아줘" → 퍼플렉시티만 웹검색해서 답
+- 📝 "크리스마스 이벤트 네이버랑 인스타 글 써줘" → 팀장 AI가 플랫폼별로 배분 → 작가 AI 작성 → 검수 AI 검토
+- 📝 "인스타 글 더 짧게 고쳐줘", "다 승인해" → 수정 지시 / 채팅으로 승인
 - 우측 상단 **자동진행** 스위치를 끄면 AI들이 멈춥니다.
-- 비용: 기본 모델은 `claude-opus-5-5` 입니다. 글 1건당 Claude 호출 3~5번. 줄이려면 `CLAUDE_MODEL=claude-sonnet-5-5`.
+- Claude 기본 모델은 `claude-opus-5-5` (`CLAUDE_MODEL`로 변경). 다른 AI는 👥 멤버에서 모델 선택.
 
 ## 구조
 ```
 app/api/step      에이전트 1턴 실행(NDJSON 스트리밍) — 브라우저가 idle 까지 반복 호출
 app/api/card      카드뉴스 이미지 생성(JPG)
-lib/engine.ts     작업 흐름(상태 머신): 대표메시지 → 작성 → 검수 → 디자인 → 승인대기 → 발행
-lib/agents.ts     팀원 페르소나·프롬프트·JSON 스키마·데모 응답
+lib/engine.ts     누가 말할 차례인지(멘션·라운드) + 콘텐츠 작업 흐름(작성→검수→디자인→승인→발행)
+lib/providers.ts  AI 회사 목록·기본 멤버·역할
+lib/llm.ts        회사별 호출(Claude SDK / OpenAI 호환 API), 모델 자동 선택, OpenRouter 우회
+lib/agents.ts     대화·역할별 프롬프트, JSON 스키마, 데모 응답
 lib/publish.ts    스레드/인스타/웹훅 발행
 lib/kakao.ts      카카오 나에게 보내기
 lib/store.ts      Supabase / 파일 저장소

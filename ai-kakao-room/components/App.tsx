@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Message, Platform, Post, Sender, Settings } from "@/lib/types";
+import { Member, Message, Platform, Post, ProviderId, Role, RoomMode, Sender, Settings } from "@/lib/types";
 import Chat from "./Chat";
 import Dashboard from "./Dashboard";
 import PostModal from "./PostModal";
 import SettingsModal from "./SettingsModal";
+import MembersModal from "./MembersModal";
 
 export interface Integrations {
-  claude: boolean;
   supabase: boolean;
   threads: boolean;
   instagram: boolean;
@@ -21,21 +21,14 @@ export interface Integrations {
 export interface AppState {
   posts: Post[];
   messages: Message[];
-  settings: Settings;
+  settings: Settings & { members: Member[]; roles: Partial<Record<Role, string>>; max_turns: number; room_mode: RoomMode };
+  providers: Record<ProviderId, "direct" | "openrouter" | null>;
   integrations: Integrations;
   storage: "supabase" | "file";
   ephemeral: boolean;
   demo: boolean;
-  model: string;
-}
-
-const WORK_STATUSES = new Set(["drafting", "reviewing", "designing"]);
-
-export function hasWork(s: AppState) {
-  return (
-    s.messages.some((m) => m.sender === "ceo" && m.state === "pending") ||
-    s.posts.some((p) => WORK_STATUSES.has(p.status) || (p.status === "approved" && !p.publish_error))
-  );
+  claude_default: string;
+  work: boolean;
 }
 
 export default function App() {
@@ -48,6 +41,8 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [openPost, setOpenPost] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
+  const [sendMode, setSendMode] = useState<"chat" | "task">("chat");
   const [mobileTab, setMobileTab] = useState<"chat" | "list" | "todo">("chat");
   const [draft, setDraft] = useState("");
   const [dashTab, setDashTab] = useState<"list" | "todo">("list");
@@ -147,7 +142,7 @@ export default function App() {
     const tick = async () => {
       if (running.current) return;
       const s = await refresh();
-      if (alive && s && hasWork(s) && autoRef.current && !errorRef.current) pump();
+      if (alive && s && s.work && autoRef.current && !errorRef.current) pump();
     };
     tick();
     const t = setInterval(tick, 5000);
@@ -163,11 +158,32 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function send(text: string) {
+  async function control(action: "continue" | "stop") {
+    const r = await fetch("/api/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    const j = await r.json();
+    if (j.message) setState((st) => (st ? { ...st, messages: [...st.messages, j.message] } : st));
+    if (action === "continue") {
+      setError("");
+      errorRef.current = "";
+      if (!autoRef.current) {
+        setAuto(true);
+        autoRef.current = true;
+      }
+      pump();
+    }
+  }
+
+  async function setRoomMode(room_mode: RoomMode) {
+    setState((st) => (st ? { ...st, settings: { ...st.settings, room_mode } } : st));
+    await fetch("/api/members", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room_mode }) });
+    showToast(`대화 방식: ${{ free: "자유대화", debate: "토론", brainstorm: "브레인스토밍", work: "작업분담" }[room_mode]}`);
+  }
+
+  async function send(text: string, mode: "chat" | "task" = "chat") {
     const t = text.trim();
     if (!t) return;
     setDraft("");
-    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) });
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t, mode }) });
     const j = await r.json();
     if (j.message) setState((st) => (st ? { ...st, messages: [...st.messages, j.message] } : st));
     setError("");
@@ -204,6 +220,7 @@ export default function App() {
   function quickRequest(p: Platform) {
     const label = { naver: "네이버", tistory: "티스토리", instagram: "인스타", threads: "스레드" }[p];
     setDraft(`[${label}] `);
+    setSendMode("task");
     setMobileTab("chat");
     setTimeout(() => document.getElementById("chat-input")?.focus(), 50);
   }
@@ -247,6 +264,9 @@ export default function App() {
             <span className="switch" />
             <span className="auto-label">자동진행</span>
           </label>
+          <button className="icon-btn" onClick={() => setShowMembers(true)} aria-label="AI 멤버">
+            👥
+          </button>
           <button className="icon-btn" onClick={() => setShowSettings(true)} aria-label="설정">
             ⚙️
           </button>
@@ -282,6 +302,11 @@ export default function App() {
             draft={draft}
             setDraft={setDraft}
             onSend={send}
+            onControl={control}
+            onMembers={() => setShowMembers(true)}
+            onRoomMode={setRoomMode}
+            sendMode={sendMode}
+            setSendMode={setSendMode}
             onOpen={setOpenPost}
             onAction={postAction}
             onRetry={() => {
@@ -315,6 +340,17 @@ export default function App() {
           onSaved={() => {
             refresh();
             showToast("저장했어요");
+          }}
+          toast={showToast}
+        />
+      )}
+      {showMembers && (
+        <MembersModal
+          state={state}
+          onClose={() => setShowMembers(false)}
+          onSaved={() => {
+            refresh();
+            showToast("멤버 설정을 저장했어요");
           }}
           toast={showToast}
         />
