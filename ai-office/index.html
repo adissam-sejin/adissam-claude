@@ -79,6 +79,28 @@ textarea::placeholder{color:#6B6763}
 .pick b{font-family:var(--font-display);font-weight:400;font-size:15px;background:var(--accent-deep);color:var(--paper);padding:0 4px 0 8px;white-space:nowrap}
 .pick .x{background:none;border:0;color:inherit;cursor:pointer;padding:0 4px;font-size:16px;line-height:1}
 .badge{font-family:var(--font-display);font-size:11px;border:1px solid var(--line);color:var(--muted);padding:0 5px;margin-left:5px;white-space:nowrap}
+.chat{background:#b2c7d9;color:#191919;border:2px solid #1d1512;display:flex;flex-direction:column;min-width:0}
+.chat .ctop{background:#a4b9cb;padding:7px 12px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.chat .ctop strong{font-weight:600;font-size:15px} .chat .ctop span{font-size:12px;color:#3f4b57;white-space:nowrap}
+.clog{padding:12px 10px;display:flex;flex-direction:column;gap:10px;max-height:480px;min-height:110px;overflow-y:auto}
+.crow{display:flex;gap:7px;align-items:flex-start;min-width:0}
+.crow.me{justify-content:flex-end}
+.cava{flex:none;width:38px;height:38px;border-radius:14px;image-rendering:pixelated}
+.cbody{min-width:0;display:flex;flex-direction:column;gap:3px}
+.cname{font-size:12px;color:#36414c}
+.cline{display:flex;align-items:flex-end;gap:5px;min-width:0}
+.cbub{background:#fff;border-radius:3px 12px 12px 12px;padding:7px 10px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;min-width:0;max-width:30em}
+.crow.me .cbub{background:#fee500;border-radius:12px 3px 12px 12px}
+.ctime{flex:none;font-size:10px;color:#46535f;font-variant-numeric:tabular-nums;white-space:nowrap}
+.csys{align-self:center;background:rgba(0,0,0,.22);color:#fff;font-size:12px;padding:2px 12px;border-radius:12px;text-align:center;max-width:100%}
+.cinput{background:#fff;padding:8px;display:flex;flex-direction:column;gap:6px}
+.cinput .row{display:flex;gap:6px;align-items:stretch}
+.cinput textarea{min-height:46px;border:0;background:#fff;color:#191919;padding:4px 6px;resize:none}
+.csend{background:#fee500;color:#191919;border:0;padding:0 14px;font-weight:600;cursor:pointer;border-radius:4px;white-space:nowrap}
+.csend[disabled]{background:#eceff1;color:#8a949d;cursor:not-allowed}
+.cbtns{display:flex;flex-wrap:wrap;gap:6px}
+.cbtn{background:#eef1f4;color:#191919;border:1px solid #c5cfd8;border-radius:14px;padding:3px 12px;font-size:13px;cursor:pointer}
+.cnote{font-size:12px;color:#55616c;margin:0}
 .acts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .acts li{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);padding:7px 10px}
 .acts .who{font-family:var(--font-display);font-size:15px;white-space:nowrap}
@@ -201,6 +223,10 @@ details.step summary .brief{flex:1 1 180px;font-size:13px;color:var(--muted);min
             <button class="mode" type="button" data-mode="meeting" aria-pressed="false">회의 열기</button>
           </div>
         </div>
+        <div class="modes" id="joinRow" role="group" aria-label="회의 진행 방식" hidden>
+          <button class="mode" type="button" data-join="0" aria-pressed="true">알아서 진행</button>
+          <button class="mode" type="button" data-join="1" aria-pressed="false">내가 참여</button>
+        </div>
         <div class="pick" id="pick" hidden></div>
         <div class="row">
           <textarea id="ask" rows="2" placeholder="맡길 일을 적어 주세요. 예) 다음 주 인스타 카드뉴스 주제 5개 뽑아줘"></textarea>
@@ -245,8 +271,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clone = o => JSON.parse(JSON.stringify(o));
 
 /* ───────── 조직도: 16개 팀 39명 ───────── */
-const FLOORS = [{ label: '1F', name: '본사', corr: 136, rows: [164, 212] }, { label: '2F', name: '강의사업부', corr: 46, rows: [72, 120, 168, 216] }, { label: '3F', name: '콘텐츠마케팅본부', corr: 46, rows: [72, 120, 168, 216] }];
-const COLX = [14, 78, 142, 206, 270, 334], AISLE = [62, 62, 190, 190, 318, 318];
+const FLOORS = [{ label: '1F', name: '본사', corr: 136 }, { label: '2F', name: '강의사업부', corr: 46 }, { label: '3F', name: '콘텐츠마케팅본부', corr: 46 }];
 const TEAMS = {
   exec: ['대표실', '대표실', '#e2b24c'], brand: ['브랜드실', '브랜드실', '#b5333a'], sales: ['영업팀', '영업', '#5d9ad6'],
   plan: ['기획팀', '강의사업부', '#8a74c9'], make: ['제작팀', '강의사업부', '#9ccc5a'], launch: ['런칭팀', '강의사업부', '#e2756a'], care: ['수강생 운영팀', '강의사업부', '#f2a0b5'], archive: ['아카이브팀', '강의사업부', '#8d99a6'],
@@ -302,16 +327,44 @@ const STAFF = ROSTER.map((r, i) => {
   const look = { hair: HAIRS[(i * 3 + (i >> 3)) % 8], style: STYLES[(i * 5 + (i >> 2)) % 6], shirt: t[2] };
   if (i % 5 === 2) look.acc = 'glasses'; if (i % 9 === 4) look.cap = shade(t[2], -55);
   if (r[0] === 'chief') { look.acc = 'glasses'; look.style = 'short'; } if (r[0] === 'qa') { look.acc = 'headset'; look.style = 'side'; look.hair = '#2f3a4a'; }
-  return { idx: i, id: r[0], name: r[1], role: r[2], plate: r[3], team: r[4], teamName: t[0], div: t[1], color: t[2], floor: r[5], col: r[6], row: r[7], does: r[8], out: r[9], look, desk: [COLX[r[6]], FLOORS[r[5]].rows[r[7]]], aisle: AISLE[r[6]], working: false };
+  return { idx: i, id: r[0], name: r[1], role: r[2], plate: r[3], team: r[4], teamName: t[0], div: t[1], color: t[2], floor: r[5], col: r[6], row: r[7], does: r[8], out: r[9], look, working: false };
 });
 const CEO = { look: { hair: '#2a2422', style: 'side', shirt: '#8c0001' } };
 const byId = Object.fromEntries(STAFF.map(s => [s.id, s]));
+/* 책상 묶음: 팀끼리 책상을 붙이고, 윗줄(top)과 아랫줄(bot)이 마주 보고 앉는다. null은 빈 책상. */
+const PODS = [
+  { f: 0, px: 22, py: 180, cols: 1, rows: 2, top: ['chief'], bot: ['qa'] },
+  { f: 0, px: 84, py: 186, cols: 1, rows: 2, top: ['profile'], bot: ['brand'] },
+  { f: 0, px: 146, py: 178, cols: 2, rows: 2, top: ['scout', 'proposal'], bot: ['crm', null] },
+  { f: 0, px: 240, py: 186, cols: 1, rows: 2, top: ['dev'], bot: ['visual'] },
+  { f: 0, px: 302, py: 180, cols: 2, rows: 2, top: ['md', 'docs'], bot: ['book', null] },
+  { f: 1, px: 30, py: 82, cols: 2, rows: 2, top: ['curri', 'course'], bot: ['aitool', null] },
+  { f: 1, px: 126, py: 82, cols: 1, rows: 2, top: ['product'], bot: ['detailcopy'] },
+  { f: 1, px: 232, py: 82, cols: 2, rows: 2, top: ['recedit', 'librarian'], bot: ['review', null] },
+  { f: 1, px: 30, py: 182, cols: 2, rows: 2, top: ['slides', 'workbook'], bot: [null, 'lab'] },
+  { f: 1, px: 136, py: 188, cols: 2, rows: 1, top: ['guide', 'coach'], bot: [] },
+  { f: 2, px: 30, py: 82, cols: 2, rows: 2, top: ['program', 'trend'], bot: ['remix', 'analyst'] },
+  { f: 2, px: 126, py: 82, cols: 1, rows: 2, top: ['youtube'], bot: ['clip'] },
+  { f: 2, px: 232, py: 82, cols: 2, rows: 2, top: ['community', 'lead'], bot: [null, 'funnel'] },
+  { f: 2, px: 30, py: 182, cols: 2, rows: 2, top: ['cardnews', 'reels'], bot: ['caption', null] },
+  { f: 2, px: 136, py: 188, cols: 2, rows: 1, top: ['blog', 'seo'], bot: [] },
+];
+for (const pod of PODS) {
+  const f = pod.f, low = pod.py > 140, gx = Math.max(10, pod.px - 14);
+  pod.top.forEach((id, i) => { if (!id) return; const x = pod.px + i * 30 + 15, y = pod.py + 7;
+    Object.assign(byId[id], { pod, face: 'N', sx: x, sy: y, path: f === 0 ? [[x, 136], [x, y]] : low ? [[192, 46], [192, 140], [x, 140], [x, y]] : [[x, 46], [x, y]] }); });
+  pod.bot.forEach((id, i) => { if (!id) return; const x = pod.px + i * 30 + 15, y = pod.py + 40;
+    Object.assign(byId[id], { pod, face: 'S', sx: x, sy: y, path: f === 0 ? [[gx, 136], [gx, y], [x, y]] : low ? [[192, 46], [192, 140], [gx, 140], [gx, y], [x, y]] : [[192, 46], [192, 140], [x, 140], [x, y]] }); });
+  pod.main = byId[pod.top.find(Boolean) || pod.bot.find(Boolean)].color;
+}
+const IDLE = [[[212, 136], [212, 62]], [[192, 46], [192, 140], [312, 140], [312, 190]], [[192, 46], [192, 140], [304, 140], [304, 188]]];
 const MAKERS = STAFF.filter(s => s.id !== 'chief' && s.id !== 'qa').map(s => s.id);
 const who = id => byId[id] || byId.chief;
-const MSEAT = [[80, 65, 130], [56, 65, 28], [104, 65, 130], [80, 99], [56, 99], [104, 99]];
-// 빈자리 소품: [층, 열, 줄, 종류]
-const SLOTPROPS = [[1, 1, 1, 'plant'], [1, 1, 3, 'printer'], [1, 2, 1, 'board'], [1, 3, 1, 'plant'], [1, 2, 3, 'table'], [1, 3, 3, 'plant'], [1, 5, 1, 'cabinet'], [1, 4, 2, 'sofa'], [1, 5, 2, 'coffee'], [1, 4, 3, 'plant'], [1, 5, 3, 'plant'],
-  [2, 1, 3, 'plant'], [2, 2, 1, 'board'], [2, 3, 1, 'plant'], [2, 2, 3, 'table'], [2, 3, 3, 'printer'], [2, 5, 1, 'plant'], [2, 4, 2, 'camera'], [2, 5, 2, 'backdrop'], [2, 4, 3, 'bean'], [2, 5, 3, 'plant']];
+const MSEAT = [[80, 65, 130], [56, 65, 28], [104, 65, 130], [80, 99], [56, 99], [104, 99], [32, 84], [130, 84]];
+// 소품: [층, 종류, x, y]
+const PROPS = [[0, 'plant', 196, 230], [0, 'plant', 356, 232], [0, 'plant', 54, 232],
+  [1, 'plant', 92, 96], [1, 'cabinet', 320, 86], [1, 'plant', 346, 100], [1, 'board', 206, 196], [1, 'sofa', 254, 192], [1, 'table', 296, 198], [1, 'coffee', 336, 178], [1, 'plant', 350, 216], [1, 'printer', 100, 196],
+  [2, 'plant', 92, 96], [2, 'plant', 306, 96], [2, 'board', 206, 196], [2, 'camera', 262, 196], [2, 'backdrop', 318, 188], [2, 'bean', 284, 222], [2, 'plant', 350, 218], [2, 'printer', 100, 196]];
 
 /* ───────── 픽셀 그림 ───────── */
 function shade(hex, amt) {
@@ -349,7 +402,7 @@ function makeSprite(look, o) {
   return c;
 }
 function spriteSet(look) {
-  return { sit: makeSprite(look, { legs: 'none' }), sitBlink: makeSprite(look, { legs: 'none', blink: true }), f: [0, 1, 2].map(l => makeSprite(look, { legs: l })), b: [0, 1, 2].map(l => makeSprite(look, { legs: l, back: true })) };
+  return { sit: makeSprite(look, { legs: 'none' }), bsit: makeSprite(look, { legs: 'none', back: true }), sitBlink: makeSprite(look, { legs: 'none', blink: true }), f: [0, 1, 2].map(l => makeSprite(look, { legs: l })), b: [0, 1, 2].map(l => makeSprite(look, { legs: l, back: true })) };
 }
 
 const cv = $('#cv'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -413,7 +466,12 @@ function drawBg(f) {
     R(g, '#d8a548', 270, 50, 96, 54); R(g, '#6d0001', 272, 52, 92, 50); R(g, '#8c0001', 276, 56, 84, 42); R(g, '#6d0001', 278, 58, 80, 38);
   }
   // 팀 구역 바닥
-  for (const s of STAFF) if (s.floor === f) { const x0 = Math.max(0, s.desk[0] - 16); R(g, hexA(s.color, f === 2 ? .34 : .3), x0, s.desk[1] - 20, Math.min(64, W - x0), 48); }
+  for (const pod of PODS) if (pod.f === f) for (let i = 0; i < pod.cols; i++) {
+    const x0 = pod.px + i * 30 - (i === 0 ? 8 : 0), x1 = pod.px + (i + 1) * 30 + (i === pod.cols - 1 ? 8 : 0), a = f === 2 ? .36 : .32;
+    const tc = pod.top[i] ? byId[pod.top[i]].color : pod.main, bc = pod.bot[i] ? byId[pod.bot[i]].color : pod.main;
+    if (pod.rows === 2) { R(g, hexA(tc, a), x0, pod.py - 26, x1 - x0, 36); R(g, hexA(bc, a), x0, pod.py + 10, x1 - x0, 40); }
+    else R(g, hexA(tc, a), x0, pod.py - 26, x1 - x0, 52);
+  }
   // 윗벽
   R(g, '#3d2f26', 0, 0, W, 7); R(g, '#ece1c8', 0, 7, W, 21); R(g, '#cdbd9c', 0, 28, W, 2); R(g, 'rgba(0,0,0,.18)', 0, 30, W, 3);
   if (f === 0) {
@@ -433,8 +491,8 @@ function drawBg(f) {
   } else {
     for (const x of [16, 56, 96, 136, 222, 262, 302]) drawWindow(g, x, 10, 26, 15, hr);
     drawShelf(g, 340, 8, 30, 21);
-    for (const [pf, c, r, type] of SLOTPROPS) if (pf === f) slotProp(g, type, COLX[c], FLOORS[f].rows[r]);
   }
+  for (const [pf, type, x, y] of PROPS) if (pf === f) slotProp(g, type, x, y);
   R(g, '#3d2f26', 0, 250, W, 6); R(g, '#5a4638', 0, 250, W, 1);
 }
 const elev = [0, 0, 0];
@@ -447,22 +505,37 @@ function drawElevator(g, f) {
 
 /* 가구: baseline(y) 순서로 사람과 함께 그린다 */
 const dyn = [[], [], []];
-function drawDesk(g, s, t) {
-  const [x, y] = s.desk;
-  R(g, 'rgba(0,0,0,.16)', x + 1, y + 18, 30, 3);
-  box(g, x, y, 32, 17, '#a86a35'); R(g, '#d9a066', x + 1, y + 1, 30, 8); R(g, '#e8b77c', x + 1, y + 1, 30, 1); R(g, '#8a5527', x + 1, y + 15, 30, 1);
-  R(g, '#2b1f1a', x + 1, y + 17, 3, 3); R(g, '#2b1f1a', x + 28, y + 17, 3, 3);
-  box(g, x + 11, y - 2, 10, 6, '#3a3f4a'); R(g, s.working ? ((t / 300 | 0) % 2 ? '#fff0a8' : '#ffbf00') : '#6b7280', x + 15, y, 2, 2);
-  const k = s.idx;
-  if (k % 4 === 0) { box(g, x + 3, y + 1, 5, 5, '#f4ecdf'); R(g, '#7a4f2c', x + 4, y + 2, 3, 1); }
-  if (k % 4 === 1) { R(g, '#f8f8f2', x + 23, y + 2, 6, 5); R(g, '#9aa0a8', x + 24, y + 3, 4, 1); R(g, '#9aa0a8', x + 24, y + 5, 3, 1); }
-  if (k % 4 === 2) { box(g, x + 24, y + 2, 5, 4, '#c9764a'); R(g, '#57b08a', x + 24, y - 2, 5, 4); R(g, '#3f8a68', x + 26, y - 3, 2, 2); }
-  if (k % 3 === 0) R(g, k % 2 ? '#f2d04a' : '#f09ab0', x + 3 + (k % 4 === 0 ? 21 : 0), y + 3, 4, 4);
+function drawPod(g, pod, t) {
+  const { px, py, cols, rows } = pod, w = cols * 30, hs = rows * 10, hh = hs + 7;
+  R(g, 'rgba(0,0,0,.16)', px + 1, py + hh, w - 2, 3);
+  box(g, px, py, w, hh, '#a86a35'); R(g, '#d9a066', px + 1, py + 1, w - 2, hs - 1); R(g, '#e8b77c', px + 1, py + 1, w - 2, 1); R(g, '#8a5527', px + 1, py + hh - 2, w - 2, 1);
+  for (let i = 1; i < cols; i++) R(g, '#c08a52', px + i * 30, py + 1, 1, hs - 1);
+  if (rows === 2) { R(g, '#2b1f1a', px + 2, py + 9, w - 4, 3); R(g, shade(pod.main, -10), px + 2, py + 9, w - 4, 2); }
+  R(g, '#2b1f1a', px + 1, py + hh, 3, 3); R(g, '#2b1f1a', px + w - 4, py + hh, 3, 3);
+  const spare = (x, y, k) => { if (k % 2) { box(g, x + 6, y + 1, 17, 8, '#d8dce0'); R(g, '#f8f8f2', x + 9, y + 2, 11, 3); R(g, '#e1251a', x + 19, y + 6, 2, 1); } else { box(g, x + 4, y + 2, 7, 6, '#c9764a'); R(g, '#3f8a68', x + 3, y - 2, 9, 5); R(g, '#57b08a', x + 5, y - 3, 4, 3); R(g, '#8c0001', x + 15, y + 2, 9, 2); R(g, '#5d9ad6', x + 16, y + 4, 9, 2); R(g, '#e2b24c', x + 15, y + 6, 9, 2); } };
+  for (let i = 0; i < cols; i++) {
+    const x = px + i * 30, a = pod.top[i] && byId[pod.top[i]], b = rows === 2 && pod.bot[i] && byId[pod.bot[i]];
+    if (a) {
+      box(g, x + 10, py - 2, 10, 6, '#3a3f4a'); R(g, a.working ? ((t / 300 | 0) % 2 ? '#fff0a8' : '#ffbf00') : '#6b7280', x + 14, py, 2, 2);
+      if (a.idx % 3 === 0) { box(g, x + 3, py + 2, 5, 5, '#f4ecdf'); R(g, '#7a4f2c', x + 4, py + 3, 3, 1); }
+      else if (a.idx % 3 === 1) { R(g, '#f8f8f2', x + 22, py + 3, 6, 5); R(g, '#9aa0a8', x + 23, py + 4, 4, 1); R(g, '#9aa0a8', x + 23, py + 6, 3, 1); }
+      else R(g, a.idx % 2 ? '#f2d04a' : '#f09ab0', x + 23, py + 3, 4, 4);
+    } else spare(x, py, i);
+    if (rows === 2) {
+      if (b) {
+        box(g, x + 9, py + 11, 12, 8, '#2b2f38'); R(g, b.working ? '#fff3bf' : '#86a9bf', x + 10, py + 12, 10, 6);
+        if (b.working) { R(g, '#8c0001', x + 11, py + 13 + ((t / 220 | 0) % 3), 6, 1); R(g, '#566178', x + 11, py + 16, 8, 1); }
+        if (b.idx % 2) { box(g, x + 23, py + 13, 5, 5, '#f4ecdf'); } else R(g, '#f8f8f2', x + 2, py + 13, 6, 5);
+      } else spare(x, py + 10, i + 1);
+    }
+  }
 }
 function buildProps() {
-  for (const s of STAFF) {
-    dyn[s.floor].push({ y: s.desk[1] + 1, draw: g => { const [x, y] = s.desk; box(g, x + 10, y - 11, 12, 11, '#4a4848'); R(g, '#5f5c5c', x + 11, y - 10, 10, 3); } });
-    dyn[s.floor].push({ y: s.desk[1] + 19, draw: (g, t) => drawDesk(g, s, t) });
+  for (const pod of PODS) {
+    const d = dyn[pod.f];
+    pod.top.forEach((id, i) => { if (!id) return; const x = pod.px + i * 30 + 15; d.push({ y: pod.py + 1, draw: g => { box(g, x - 6, pod.py - 11, 12, 11, '#4a4848'); R(g, '#5f5c5c', x - 5, pod.py - 10, 10, 3); } }); });
+    pod.bot.forEach((id, i) => { if (!id) return; const x = pod.px + i * 30 + 15, y = pod.py + 40; d.push({ y: y + 1, draw: g => { R(g, 'rgba(0,0,0,.16)', x - 6, y - 1, 12, 2); box(g, x - 6, y - 10, 12, 8, '#4a4848'); R(g, '#5f5c5c', x - 5, y - 9, 10, 2); R(g, '#2b1f1a', x - 1, y - 2, 2, 1); R(g, '#2b1f1a', x - 5, y - 1, 10, 1); } }); });
+    d.push({ y: pod.py + pod.rows * 10 + 7, draw: (g, t) => drawPod(g, pod, t) });
   }
   dyn[0].push({ y: 82, draw: g => { R(g, 'rgba(0,0,0,.2)', 46, 82, 70, 3); box(g, 44, 58, 74, 24, '#a86a35'); R(g, '#d9a066', 45, 59, 72, 15); R(g, '#e8b77c', 45, 59, 72, 1); R(g, '#f8f8f2', 62, 63, 8, 6); R(g, '#f8f8f2', 92, 64, 8, 6); R(g, '#9aa0a8', 63, 65, 5, 1); box(g, 76, 62, 9, 6, '#3a3f4a'); } });
   dyn[0].push({ y: 61, draw: g => { box(g, 312, 46, 16, 15, '#2a2422'); R(g, '#4b3f3a', 313, 47, 14, 4); } });
@@ -472,16 +545,17 @@ function buildProps() {
 /* ───────── 사람(위치, 이동, 엘리베이터) ───────── */
 const chars = {};
 let view = 0;
-function seatOf(s) { return [s.desk[0] + 16, s.desk[1] + 7]; }
+function seatOf(s) { return [s.sx, s.sy]; }
 function routeIn(ch, loc) {
   const s = ch.s;
-  if (loc === 'desk') { const [x, y] = seatOf(s), c = FLOORS[s.floor].corr; return { f: s.floor, p: [[s.aisle, c], [s.aisle, y], [x, y]] }; }
+  if (loc === 'ceoSeat') return { f: 0, p: [[290, 136], [290, 104], [290, 70], [320, 67]] };
+  if (loc === 'desk') return { f: s.floor, p: s.path };
   if (loc === 'meet') { const m = MSEAT[ch.seat || 0]; return { f: 0, p: m.length === 3 ? [[80, 136], [80, 106], [m[2], 106], [m[2], m[1]], [m[0], m[1]]] : [[80, 136], [80, 106], [m[0], 106], [m[0], m[1]]] }; }
   if (loc === 'ceo') return { f: 0, p: [[290, 136], [290, 104], [320, 100]] };
-  return s.floor === 0 ? { f: 0, p: [[212, 136], [212, 62]] } : { f: s.floor, p: [[318, 46], [318, 196]] };
+  return { f: s.floor, p: IDLE[s.floor] };
 }
 function go(id, loc) {
-  const ch = chars[id]; if (!ch || !ch.s) return;
+  const ch = chars[id]; if (!ch) return;
   if (ch.route.length) { ch.next = loc; return; }
   if (ch.loc === loc) return;
   const A = routeIn(ch, ch.loc), B = routeIn(ch, loc);
@@ -510,8 +584,8 @@ function stepChars(dt) {
 function drawChar(g, ch, t) {
   let sp, x = Math.round(ch.x), y = Math.round(ch.y);
   if (ch.moving) { const f = 1 + ((t / 150 | 0) % 2); sp = (ch.up ? ch.set.b : ch.set.f)[f]; }
-  else if (ch.loc === 'desk' || (ch.loc === 'meet' && (ch.seat || 0) < 3) || ch.id === 'ceo') {
-    sp = ((t + ch.seed) % 4200 < 140) ? ch.set.sitBlink : ch.set.sit;
+  else if (ch.loc === 'desk' || (ch.loc === 'meet' && (ch.seat || 0) < 3) || ch.loc === 'ceoSeat') {
+    sp = (ch.loc === 'desk' && ch.s.face === 'S') ? ch.set.bsit : ((t + ch.seed) % 4200 < 140) ? ch.set.sitBlink : ch.set.sit;
     if (ch.s && ch.s.working && (t / 260 | 0) % 2) y -= 1;
   }
   else if (ch.loc === 'idle') sp = ch.set.f[0];
@@ -526,14 +600,15 @@ const pct = (x, y) => `left:${(x / W * 100).toFixed(2)}%;top:${(y / H * 100).toF
 function buildOverlay() {
   for (let f = 0; f < 3; f++) { const layer = h('div', { class: 'ov' }); layer.hidden = f !== 0; ovs.push(layer); ov.append(layer); }
   ovs[0].append(h('div', { class: 'roomtag', style: pct(22, 40), text: '회의실' }), h('div', { class: 'roomtag', style: pct(366, 40), text: '대표실' }), h('div', { class: 'plate', style: pct(321, 75), text: '대표' }));
-  for (const key in TEAMS) {
-    const mem = STAFF.filter(s => s.team === key); if (!mem.length) continue;
-    const low = Math.max(...mem.map(s => s.desk[1])), rowM = mem.filter(s => s.desk[1] === low);
-    const cx = rowM.reduce((a, s) => a + s.desk[0] + 16, 0) / rowM.length;
-    const el = h('div', { class: 'teamtag', style: pct(Math.min(W - 46, Math.max(40, cx)), low + 27) + ';background:' + shade(TEAMS[key][2], 40), text: TEAMS[key][0] });
-    ovs[mem[0].floor].append(el);
+  for (const pod of PODS) {
+    const groups = {}, n = [...pod.top, ...pod.bot].filter(Boolean).length;
+    [...pod.top, ...pod.bot].forEach(id => { if (!id) return; const s = byId[id], gr = groups[s.team] = groups[s.team] || { xs: [], north: false }; gr.xs.push(s.sx); if (s.face === 'N') gr.north = true; });
+    for (const key in groups) {
+      const gr = groups[key], cx = gr.xs.length === n ? pod.px + pod.cols * 15 : gr.xs.reduce((a, b) => a + b, 0) / gr.xs.length;
+      ovs[pod.f].append(h('div', { class: 'teamtag', style: pct(Math.min(W - 46, Math.max(36, cx)), gr.north ? pod.py - 32 : pod.py + 56) + ';background:' + shade(TEAMS[key][2], 40), text: TEAMS[key][0] }));
+    }
   }
-  for (const s of STAFF) { const p = h('div', { class: 'plate', style: pct(s.desk[0] + 16, s.desk[1] + 13.5), text: s.plate }); plates[s.id] = p; ovs[s.floor].append(p); }
+  for (const s of STAFF) { const p = h('div', { class: 'plate', style: s.face === 'N' ? pct(s.sx, s.pod.py - 21.5) : pct(s.sx, s.sy + 5.5), text: s.plate }); plates[s.id] = p; ovs[s.floor].append(p); }
 }
 const bubbles = {};
 function say(id, text, ms = 2600) {
@@ -587,7 +662,7 @@ function frame(t) {
 function initOffice() {
   for (let f = 0; f < 3; f++) drawBg(f); bgHour = new Date().getHours(); buildProps(); buildOverlay();
   STAFF.forEach((s, i) => { const [x, y] = seatOf(s); chars[s.id] = { id: s.id, s, floor: s.floor, x, y, loc: 'desk', dest: 'desk', route: [], set: spriteSet(s.look), seed: i * 317, hop: 0, seat: 0 }; });
-  chars.ceo = { id: 'ceo', floor: 0, x: 320, y: 67, loc: 'ceoSeat', dest: 'ceoSeat', route: [], set: spriteSet(CEO.look), seed: 300, hop: 0 };
+  chars.ceo = { id: 'ceo', floor: 0, x: 320, y: 67, loc: 'ceoSeat', dest: 'ceoSeat', route: [], set: spriteSet(CEO.look), seed: 300, hop: 0, seat: 0 };
   document.querySelectorAll('.fl').forEach(b => b.addEventListener('click', () => setView(+b.dataset.f)));
   cv.addEventListener('click', e => {
     const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
@@ -599,7 +674,7 @@ function initOffice() {
 }
 
 /* ───────── 상태와 저장 ───────── */
-const state = { tasks: new Map(), profile: { company: '', text: '' }, tab: 'approval', sel: null, running: null, queue: [], live: null, loaded: false, dbNote: '', sampleOk: null, picks: [], mode: 'task', skills: {} };
+const state = { tasks: new Map(), profile: { company: '', text: '' }, tab: 'approval', sel: null, running: null, queue: [], live: null, loaded: false, dbNote: '', sampleOk: null, picks: [], mode: 'task', join: false, skills: {} };
 let db = null, sample = null, ctl = null;
 async function saveTask(t) {
   t.updatedAt = Date.now(); state.tasks.set(t.id, clone(t));
@@ -609,7 +684,7 @@ async function saveTask(t) {
 async function removeTask(id) { state.tasks.delete(id); if (db) { try { await db.doc('tasks/' + id).delete(); } catch (e) {} } state.sel = null; render(); }
 const sorted = () => [...state.tasks.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 const RUN = ['queued', 'meeting', 'working', 'rework', 'review', 'finalizing'];
-const STATUS = { queued: ['대기', 'queued'], meeting: ['회의 중', 'run'], working: ['작업 중', 'run'], rework: ['다시 작업', 'run'], review: ['검수 중', 'run'], finalizing: ['마무리', 'run'], approval: ['결재 대기', 'approval'], done: ['승인 완료', 'done'] };
+const STATUS = { queued: ['대기', 'queued'], meeting: ['회의 중', 'run'], working: ['작업 중', 'run'], rework: ['다시 작업', 'run'], review: ['검수 중', 'run'], finalizing: ['마무리', 'run'], approval: ['결재 대기', 'approval'], talk: ['대표님 차례', 'approval'], done: ['승인 완료', 'done'] };
 
 /* ───────── 직원에게 일 시키기(Claude 호출) ───────── */
 function base(s) {
@@ -644,12 +719,12 @@ async function pause(ms) { if (reduce) return; await sleep(ms); if (ctl && ctl.s
 function liveStart(taskId, key, staffId) { state.live = { taskId, key, staffId, text: '' }; render(); }
 function liveText(text) {
   if (!state.live) return; state.live.text = text;
-  const el = $('#liveText'); if (el) { el.textContent = text; el.scrollTop = el.scrollHeight; }
+  const el = $('#liveText'); if (el) { el.textContent = text; el.scrollTop = el.scrollHeight; const box = el.closest('.clog'); if (box) box.scrollTop = box.scrollHeight; }
   const tail = text.replace(/[#*\n\-]+/g, ' ').trim().slice(-16);
   if (tail) say(state.live.staffId, '…' + tail, 0);
 }
 function liveEnd() { if (state.live) hush(state.live.staffId); state.live = null; }
-const allHome = () => STAFF.forEach(s => { const ch = chars[s.id]; if (ch.loc !== 'desk' || ch.route.length) go(s.id, 'desk'); });
+const allHome = () => { STAFF.forEach(s => { const ch = chars[s.id]; if (ch.loc !== 'desk' || ch.route.length) go(s.id, 'desk'); }); const c = chars.ceo; if (c.loc !== 'ceoSeat' || c.route.length) go('ceo', 'ceoSeat'); };
 
 async function stageMeeting(t) {
   t.status = 'meeting';
@@ -767,11 +842,21 @@ ${t.deliverable}`, ({ text }) => liveText(text));
   hop((t.steps || []).map(x => who(x.staff).id).concat('qa')); say('qa', '메모 반영해서 보관했어요', 2600);
 }
 /* 회의: 참석자가 차례로 의견을 말하고, 비서실장이 회의록과 다음 할 일을 정리한다 */
+function chatPush(t, whoId, text, kind) { (t.chat = t.chat || []).push(kind ? { kind, text, at: Date.now() } : { who: whoId, text, at: Date.now() }); }
+function chatOf(t) { return t.chat || (t.steps || []).filter(x => x.text).map(x => ({ who: x.staff, text: x.text, at: t.createdAt })); }
+function chatLog(t, max) { const s = chatOf(t).filter(m => !m.kind).map(m => m.who === 'ceo' ? `대표님: ${m.text}` : `${who(m.who).name}(${who(m.who).role}): ${m.text}`).join('\n\n'); return s.length > max ? '…' + s.slice(-max) : s; }
+function seatMeeting(t) {
+  const ids = t.steps.map(x => who(x.staff).id);
+  if (t.join) { chars.ceo.seat = 0; chars.chief.seat = 3; ids.forEach((id, i) => { chars[id].seat = [1, 2, 4, 5, 6][i]; }); go('ceo', 'meet'); }
+  else { chars.chief.seat = 0; ids.forEach((id, i) => { chars[id].seat = i + 1; }); }
+  ['chief', ...ids].forEach(id => go(id, 'meet'));
+  return ids;
+}
 async function stageDiscuss(t) {
   t.status = 'meeting';
+  if (!sample) throw { code: 'no_sample' };
   if (!t.steps.length) {
     await saveTask(t);
-    if (!sample) throw { code: 'no_sample' };
     let ids = [...new Set((t.attendees || []).filter(id => byId[id] && id !== 'chief'))].slice(0, 5);
     setView(0);
     if (!ids.length) {
@@ -793,48 +878,92 @@ ${roster}
       if (!ids.length) ids = ['program', 'product', 'brand'];
       if (plan && plan.title) t.title = String(plan.title).slice(0, 30);
     }
+    const names = ids.map(id => byId[id].name);
     t.attendees = ids; t.steps = ids.map(id => ({ staff: id, brief: '안건에 대한 의견', text: '', done: false }));
+    t.chat = [];
+    chatPush(t, null, `한결님이 ${names.join('님, ')}님${t.join ? '과 대표님' : ''}을 초대했습니다.`, 'sys');
+    chatPush(t, 'chief', `오늘 안건은 "${t.request.split('\n')[0].slice(0, 120)}"입니다. ${names.join(', ')} 순서로 의견 주세요.`);
+    t.turnQ = ids.slice();
     await saveTask(t);
   }
-  const ids = t.steps.map(s => who(s.staff).id);
-  chars.chief.seat = 0; ids.forEach((id, i) => { chars[id].seat = i + 1; });
-  setView(0); meetingOn = true; floorDots();
-  setCaption(`회의 중 · ${ids.map(id => byId[id].name).join(', ')}이 회의실로 모이고 있어요`, 'busy');
-  ['chief', ...ids].forEach(id => go(id, 'meet')); say('chief', '회의 시작할게요', 3000);
+  if (!t.turnQ) t.turnQ = t.steps.filter(x => !x.done).map(x => x.staff);
+  const ids = t.steps.map(x => who(x.staff).id), arriving = ['chief', ...ids].some(id => chars[id].loc !== 'meet');
+  seatMeeting(t); setView(0); meetingOn = true; floorDots();
   try {
-    await pause(7500);
-    for (let i = 0; i < t.steps.length; i++) {
-      const st = t.steps[i]; if (st.done) continue;
-      const s = who(st.staff);
-      setCaption(`회의 중 · ${s.name}(${s.role})이 말하고 있어요`, 'busy'); liveStart(t.id, 'step' + i, s.id);
-      const said = t.steps.slice(0, i).filter(x => x.text).map(x => `${who(x.staff).name}(${who(x.staff).role}): ${x.text}`).join('\n\n');
+    if (arriving) { setCaption(`회의 중 · ${ids.map(id => byId[id].name).join(', ')}이 회의실로 모이고 있어요`, 'busy'); say('chief', '회의 시작할게요', 3000); await pause(7500); }
+    if (t.needPick) {
+      let resp = ids.length <= 2 ? ids.slice() : [];
+      if (!resp.length) {
+        setCaption('회의 중 · 한결(비서실장)이 답할 사람을 정하고 있어요', 'busy');
+        try {
+          const pk = await sample.json(`${base(byId.chief)}
+
+회의 중에 대표님이 방금 말씀하셨습니다. 참석자 가운데 누가 답하면 좋을지 1~2명 고르세요.
+[회의 안건]
+${t.request}
+[최근 대화]
+${chatLog(t, 2500)}
+[참석자: id | 직함]
+${ids.map(id => `- ${id} | ${byId[id].role}`).join('\n')}
+아래 모양의 JSON만 답하세요.
+{"responders":["${ids[0]}"]}`, { signal: ctl.signal, cache: false, modelTier: 'quick' });
+          resp = [...new Set((Array.isArray(pk && pk.responders) ? pk.responders : []).filter(id => ids.includes(id)))].slice(0, 2);
+        } catch (e) { if (!e || e.code !== 'invalid_json') throw e; }
+        if (!resp.length) resp = ids.slice(0, 2);
+      }
+      t.needPick = false; t.turnQ = resp; await saveTask(t);
+    }
+    while (t.turnQ.length) {
+      const s = who(t.turnQ[0]), order = chatOf(t).map(m => m.who), reply = order.lastIndexOf('ceo') > order.lastIndexOf(s.id);
+      setCaption(`회의 중 · ${s.name}(${s.role})이 말하고 있어요`, 'busy'); liveStart(t.id, 'chat', s.id);
+      let txt;
       try {
         const r = await ask(`${base(s)}
 
-지금 회의 중입니다. 내 담당 분야의 관점에서 안건에 대한 의견을 말합니다.
+지금 회의 중입니다. 내 담당 분야의 관점에서 말합니다.
 [회의 안건]
 ${t.request}
-${said ? '[앞에서 나온 발언]\n' + said + '\n' : ''}[말하는 규칙]
-- 5문장 이내로, 말하듯이 씁니다. 제목과 목록 기호는 쓰지 않습니다.
-- 내 분야에서 할 수 있는 구체적인 제안 1~2개와 걱정되는 점 1개를 말합니다.
+[지금까지의 대화]
+${chatLog(t, 7000)}
+[말하는 규칙]
+${reply ? '- 대표님이 마지막에 하신 말씀에 먼저 직접 답합니다. 3문장 이내로 씁니다.' : '- 5문장 이내로 씁니다. 내 분야에서 할 수 있는 구체적인 제안 1~2개와 걱정되는 점 1개를 말합니다.'}
+- 메신저로 말하듯이 씁니다. 제목과 목록 기호는 쓰지 않습니다.
 - 앞사람과 같은 말을 되풀이하지 않습니다. 생각이 다르면 이유와 함께 다르다고 말합니다.
 - "대표님께 여쭐 것"은 따로 적지 않습니다. 꼭 필요하면 말 속에 질문 하나로 넣습니다.`, ({ text }) => liveText(text));
-        st.text = r.text.trim(); st.done = true;
+        txt = r.text.trim();
       } finally { liveEnd(); }
-      await saveTask(t);
+      chatPush(t, s.id, txt);
+      const st = t.steps.find(x => x.staff === s.id); if (st) { st.text = st.text ? st.text + '\n' + txt : txt; st.done = true; }
+      t.turnQ.shift(); await saveTask(t);
     }
   } finally { meetingOn = false; floorDots(); }
-  t.status = 'review'; await saveTask(t);
+  if (t.join) {
+    if (!t.asked) { t.asked = true; chatPush(t, 'chief', '대표님, 말씀 부탁드립니다. 더 들으실 의견이 없으면 회의를 마치겠습니다.'); }
+    t.status = 'talk'; await saveTask(t); say('chief', '대표님, 말씀 부탁드립니다', 3500);
+  } else { chatPush(t, null, '회의를 마쳤습니다. 비서실장이 회의록을 정리합니다.', 'sys'); t.status = 'review'; await saveTask(t); }
+}
+async function meetingAct(id, act, text) {
+  const cur = state.tasks.get(id); if (!cur || cur.status !== 'talk' || state.running === id) return;
+  const t = clone(cur), ids = t.steps.map(x => who(x.staff).id);
+  if (act === 'say') {
+    chatPush(t, 'ceo', text);
+    let resp = ['chief', ...ids].filter(i => text.includes(byId[i].name));
+    if (/모두|다들|전원|다 같이|한 명씩|각자/.test(text)) resp = ids.slice();
+    t.turnQ = resp; t.needPick = !resp.length; t.status = 'meeting';
+  }
+  else if (act === 'round') { chatPush(t, null, '대표님이 한 바퀴 더 듣기로 했습니다.', 'sys'); t.turnQ = ids.slice(); t.needPick = false; t.status = 'meeting'; }
+  else { chatPush(t, null, '회의를 마쳤습니다. 비서실장이 회의록을 정리합니다.', 'sys'); t.status = 'review'; }
+  await saveTask(t); refreshStatus(); enqueue(id);
 }
 async function stageMinutes(t) {
   setView(0); setCaption('회의록 정리 중 · 한결(비서실장)이 쓰고 있어요', 'busy');
   allHome(); setWorking('chief', true); liveStart(t.id, 'review', 'chief');
-  const said = t.steps.map(x => `${who(x.staff).name}(${who(x.staff).role}): ${x.text}`).join('\n\n');
+  const said = chatLog(t, 12000);
   const people = t.steps.map(x => `- ${who(x.staff).id} | ${who(x.staff).name}(${who(x.staff).role})`).join('\n');
   try {
     const r = await ask(`${base(byId.chief)}
 
-방금 끝난 회의의 회의록을 대표님 결재용으로 씁니다. 발언에 없는 내용을 지어내지 않습니다.
+방금 끝난 회의의 회의록을 대표님 결재용으로 씁니다. 발언에 없는 내용을 지어내지 않습니다. 대표님이 회의에서 직접 정한 것이 있으면 결론에 그대로 적습니다.
 [회의 안건]
 ${t.request}
 [발언]
@@ -900,7 +1029,7 @@ function enqueue(id) { if (!state.queue.includes(id) && state.running !== id) st
 
 async function submit(text) {
   const t = { id: 't' + Date.now().toString(36), request: text, title: text.slice(0, 24), status: 'queued', round: 1, steps: [], history: [], createdAt: Date.now() };
-  if (state.mode === 'meeting') { t.kind = 'meeting'; t.attendees = state.picks.filter(id => id !== 'chief').slice(0, 5); }
+  if (state.mode === 'meeting') { t.kind = 'meeting'; t.join = !!state.join; t.attendees = state.picks.filter(id => id !== 'chief').slice(0, 5); }
   else if (state.picks[0]) t.pick = state.picks[0];
   state.picks = []; renderPicks(); if (state.tab === 'staff' && !state.sel) render();
   await saveTask(t); state.tab = 'tasks'; state.sel = t.id; render(); enqueue(t.id);
@@ -945,12 +1074,13 @@ const EX = { task: ['다음 주 인스타 카드뉴스 주제 5개 뽑아줘', '
 function setMode(m) {
   state.mode = m; const meet = m === 'meeting';
   if (!meet) state.picks = state.picks.filter(id => id !== 'qa').slice(0, 1);
-  document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m ? 'true' : 'false'));
+  document.querySelectorAll('.mode[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m ? 'true' : 'false'));
+  $('#joinRow').hidden = !meet; document.querySelectorAll('.mode[data-join]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.join === '1') === state.join ? 'true' : 'false'));
   $('#askLabel').textContent = meet ? '회의 안건을 적어 주세요' : '대표님, 말씀하세요';
   $('#send').textContent = meet ? '회의 열기' : '맡기기';
   $('#ask').placeholder = meet ? '함께 이야기할 안건을 적어 주세요. 예) 다음 달 무료특강 주제를 무엇으로 할지' : '맡길 일을 적어 주세요. 예) 다음 주 인스타 카드뉴스 주제 5개 뽑아줘';
   $('#examples').replaceChildren(...EX[m].map(x => h('button', { class: 'ex', type: 'button', onclick: () => { const a = $('#ask'); a.value = x; a.focus(); } }, x)));
-  if (state.sampleOk !== false) $('#composerNote').textContent = meet ? '참석자들이 회의실에 모여 차례로 의견을 말하고, 비서실장이 회의록과 다음 할 일을 정리해 결재를 올립니다. 승인하면 할 일을 담당 직원에게 바로 맡길 수 있어요.' : NOTE_TASK;
+  if (state.sampleOk !== false) $('#composerNote').textContent = !meet ? NOTE_TASK : state.join ? '참석자들이 먼저 한마디씩 한 뒤 대표님 차례가 됩니다. 채팅창에서 말씀하시면 직원들이 답하고, "회의 마치고 회의록 받기"를 누르면 비서실장이 회의록을 결재로 올립니다.' : '참석자들이 회의실에 모여 차례로 의견을 말하고, 비서실장이 회의록과 다음 할 일을 정리해 결재를 올립니다. 승인하면 할 일을 담당 직원에게 바로 맡길 수 있어요.';
   renderPicks(); if (state.tab === 'staff' && !state.sel) render();
 }
 
@@ -1031,6 +1161,35 @@ function viewStaff() {
     } }, '회사 소개 저장'), saved)));
   return out;
 }
+const avatars = {};
+function avatar(id) {
+  if (avatars[id]) return avatars[id];
+  const c = document.createElement('canvas'); c.width = 20; c.height = 20; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.fillStyle = id === 'ceo' ? '#f1d5d5' : shade(who(id).color, 70); g.fillRect(0, 0, 20, 20); g.drawImage(chars[id === 'ceo' ? 'ceo' : who(id).id].set.f[0], 1, 2);
+  return avatars[id] = c.toDataURL();
+}
+function ktime(ms) { const d = new Date(ms || Date.now()); let hh = d.getHours(); const ap = hh < 12 ? '오전' : '오후'; hh = hh % 12 || 12; return `${ap} ${hh}:${String(d.getMinutes()).padStart(2, '0')}`; }
+function chatMsg(m, live) {
+  if (m.kind) return h('div', { class: 'csys', text: m.text });
+  const bub = h('div', { class: 'cbub', id: live ? 'liveText' : null, text: m.text }), time = h('span', { class: 'ctime', text: ktime(m.at) });
+  if (m.who === 'ceo') return h('div', { class: 'crow me' }, h('div', { class: 'cline' }, time, bub));
+  const s = who(m.who);
+  return h('div', { class: 'crow' }, h('img', { class: 'cava', src: avatar(m.who), alt: '' }), h('div', { class: 'cbody' }, h('div', { class: 'cname', text: `${s.name} · ${s.role}` }), h('div', { class: 'cline' }, bub, live ? null : time)));
+}
+function chatBox(t, run, live) {
+  const log = h('div', { class: 'clog', id: 'clog' }, chatOf(t).map(m => chatMsg(m)));
+  if (live && live.key === 'chat') log.append(chatMsg({ who: live.staffId, text: live.text || '…', at: Date.now() }, true));
+  if (!log.childNodes.length) log.append(h('div', { class: 'csys', text: '비서실장이 참석자를 부르고 있어요.' }));
+  const box = h('div', { class: 'chat' }, h('div', { class: 'ctop' }, h('strong', { text: `회의방 ${(t.steps || []).length + 1 + (t.join ? 1 : 0)}` }), h('span', { text: t.join ? '내가 참여하는 회의' : '알아서 진행하는 회의' })), log);
+  if (t.status === 'talk') {
+    const ta = h('textarea', { id: 'chatInput', rows: 2, 'aria-label': '회의에서 할 말', placeholder: '할 말을 적어 주세요. 이름을 부르면 그 직원이 답합니다.' });
+    const send = () => { const v = ta.value.trim(); if (!v) { ta.focus(); return; } ta.value = ''; meetingAct(t.id, 'say', v.slice(0, 2000)); };
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    box.append(h('div', { class: 'cinput' }, h('div', { class: 'row' }, ta, h('button', { class: 'csend', type: 'button', disabled: state.sampleOk === false, onclick: send }, '전송')),
+      h('div', { class: 'cbtns' }, h('button', { class: 'cbtn', type: 'button', onclick: () => meetingAct(t.id, 'round') }, '한 바퀴 더 듣기'), h('button', { class: 'cbtn', type: 'button', onclick: () => meetingAct(t.id, 'end') }, '회의 마치고 회의록 받기'))));
+  } else if (t.status === 'queued' || t.status === 'meeting') box.append(h('div', { class: 'cinput' }, h('p', { class: 'cnote', text: t.join ? '직원들이 말하는 중이에요. 대표님 차례가 되면 여기에 입력 칸이 열립니다.' : '알아서 진행하는 회의예요. 끝나면 회의록이 결재로 올라옵니다.' })));
+  return box;
+}
 function viewDetail(t) {
   const run = state.running === t.id, live = state.live && state.live.taskId === t.id ? state.live : null;
   const out = [h('button', { class: 'link', type: 'button', onclick: () => { state.sel = null; render(); } }, '← 목록으로')];
@@ -1063,9 +1222,11 @@ function viewDetail(t) {
           lt ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { state.sel = lt.id; render(); } }, (STATUS[lt.status] || ['?'])[0] + ' 보기') : a.task ? h('span', { class: 'note', text: '맡김' }) : t.status === 'done' ? h('button', { class: 'btn ghost', type: 'button', onclick: () => dispatch(t.id, i) }, '맡기기') : null); })),
       t.status === 'done' ? (open ? h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => dispatch(t.id, null) }, '할 일 모두 맡기기'), h('span', { class: 'note', text: '한 건씩 차례로 작업해 결재를 올립니다.' })) : null) : h('p', { class: 'note', text: '회의록을 승인하면 할 일을 담당 직원에게 맡길 수 있어요.' })));
   }
+  if (t.kind === 'meeting') out.push(h('div', { class: 'sec' }, h('h3', { text: 'MEETING ROOM' }), chatBox(t, run, live)));
   if (live && (live.key === 'review' || live.key === 'final')) out.push(h('div', { class: 'sec' }, h('h3', { text: live.key === 'final' ? 'FINALIZING' : t.kind === 'meeting' ? 'WRITING MINUTES' : 'REVIEWING' }), h('pre', { class: 'raw', id: 'liveText', text: live.text || '생각하는 중…' })));
   out.push(h('div', { class: 'sec' }, h('h3', { text: t.kind === 'meeting' ? 'AGENDA' : 'REQUEST' }), h('div', { class: 'quote', text: (t.request || '').split('\n\n[이 일이 나온 회의록]')[0] }), t.project ? h('p', { class: 'note', text: `프로젝트: ${t.project}` }) : null, t.pick && byId[t.pick] ? h('p', { class: 'note', text: `담당 지정: ${byId[t.pick].name} · ${byId[t.pick].role}` }) : null));
-  if (t.summary || (t.steps && t.steps.length)) {
+  if (t.kind === 'meeting') { /* 회의는 위의 회의방으로 보여 준다 */ }
+  else if (t.summary || (t.steps && t.steps.length)) {
     out.push(h('div', { class: 'sec' }, h('h3', { text: t.kind === 'meeting' ? 'DISCUSSION' : 'MEETING NOTE' }), t.summary ? h('div', { text: t.summary }) : null,
       h('div', { class: 'steps' }, (t.steps || []).map((st, i) => {
         const s = who(st.staff), isLive = live && live.key === 'step' + i;
@@ -1098,15 +1259,19 @@ function render() {
   const viewKey = (t ? 'd:' + t.id : state.tab);
   const sameView = body.dataset.view === viewKey; body.dataset.view = viewKey;
   const scroll = sameView ? [window.scrollX, window.scrollY] : null;
+  const oldLog = $('#clog'), stick = !oldLog || !sameView || oldLog.scrollHeight - oldLog.scrollTop - oldLog.clientHeight < 60, oldTop = oldLog ? oldLog.scrollTop : 0;
   body.replaceChildren(...kids);
-  if (sameView) { for (const id in keep) { const e = document.getElementById(id); if (e && keep[id] && e.value !== keep[id] && (id === 'memo' || id === keepId)) e.value = keep[id]; } if (keepId) { const e = document.getElementById(keepId); if (e) { e.focus({ preventScroll: true }); if (selPos) try { e.setSelectionRange(selPos[0], selPos[1]); } catch (x) {} } } if (scroll) window.scrollTo(scroll[0], scroll[1]); }
+  const newLog = $('#clog'); if (newLog) newLog.scrollTop = stick ? newLog.scrollHeight : oldTop;
+  if (sameView) { for (const id in keep) { const e = document.getElementById(id); if (e && keep[id] && e.value !== keep[id] && (id === 'memo' || id === 'chatInput' || id === keepId)) e.value = keep[id]; } if (keepId) { const e = document.getElementById(keepId); if (e) { e.focus({ preventScroll: true }); if (selPos) try { e.setSelectionRange(selPos[0], selPos[1]); } catch (x) {} } } if (scroll) window.scrollTo(scroll[0], scroll[1]); }
   setNotice(nAppr);
 }
 function refreshStatus() {
   const nAppr = sorted().filter(t => t.status === 'approval').length, chip = $('#chip');
   $('#send').disabled = state.sampleOk === false;
   if (state.running) { chip.className = 'chip busy'; $('#chipText').textContent = '업무 진행 중'; return; }
-  if (nAppr) { chip.className = 'chip wait'; $('#chipText').textContent = `결재 ${nAppr}건 대기`; setCaption(`결재 ${nAppr}건이 대표님을 기다리고 있어요`, 'wait'); }
+  const talk = sorted().find(t => t.status === 'talk');
+  if (talk) { chip.className = 'chip wait'; $('#chipText').textContent = '회의에서 대표님 차례'; setCaption('회의 중 · 대표님 말씀을 기다리고 있어요', 'wait'); }
+  else if (nAppr) { chip.className = 'chip wait'; $('#chipText').textContent = `결재 ${nAppr}건 대기`; setCaption(`결재 ${nAppr}건이 대표님을 기다리고 있어요`, 'wait'); }
   else { chip.className = 'chip'; $('#chipText').textContent = '직원 39명 출근'; setCaption('39명 모두 자리에서 대기 중이에요', ''); }
 }
 function tick() { const d = new Date(), z = n => String(n).padStart(2, '0'); $('#clock').textContent = `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())} ${'일월화수목금토'[d.getDay()]} ${z(d.getHours())}:${z(d.getMinutes())}`; }
@@ -1114,7 +1279,8 @@ function tick() { const d = new Date(), z = n => String(n).padStart(2, '0'); $('
 /* ───────── 시작 ───────── */
 const NOTE_TASK = $('#composerNote').textContent;
 function initUI() {
-  document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.querySelectorAll('.mode[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.querySelectorAll('.mode[data-join]').forEach(b => b.addEventListener('click', () => { state.join = b.dataset.join === '1'; setMode(state.mode); }));
   setMode('task');
   for (const tab of document.querySelectorAll('.tab')) tab.addEventListener('click', () => { state.tab = tab.dataset.tab; state.sel = null; render(); });
   $('#composer').addEventListener('submit', e => { e.preventDefault(); const a = $('#ask'), v = a.value.trim(); if (!v) { a.focus(); return; } a.value = ''; submit(v.slice(0, 6000)); });
