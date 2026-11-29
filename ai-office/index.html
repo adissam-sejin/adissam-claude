@@ -71,8 +71,18 @@ button,textarea,input{font:inherit;color:inherit}
 .composer .row{display:flex;gap:8px;align-items:stretch}
 textarea{width:100%;min-width:0;background:var(--paper);color:var(--ink);border:2px solid #1d1512;padding:8px 10px;resize:vertical;min-height:64px;border-radius:0}
 textarea::placeholder{color:#6B6763}
-.pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
-.pick b{font-family:var(--font-display);font-weight:400;font-size:15px;background:var(--accent-deep);color:var(--paper);padding:0 8px}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.modes{display:flex;gap:3px}
+.mode{font-family:var(--font-display);font-size:15px;background:transparent;border:2px solid var(--line);color:var(--muted);padding:1px 12px;cursor:pointer;border-radius:0}
+.mode[aria-pressed="true"]{background:var(--panel2);color:var(--fg);border-color:var(--accent)}
+.pick{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:14px}
+.pick b{font-family:var(--font-display);font-weight:400;font-size:15px;background:var(--accent-deep);color:var(--paper);padding:0 4px 0 8px;white-space:nowrap}
+.pick .x{background:none;border:0;color:inherit;cursor:pointer;padding:0 4px;font-size:16px;line-height:1}
+.badge{font-family:var(--font-display);font-size:11px;border:1px solid var(--line);color:var(--muted);padding:0 5px;margin-left:5px;white-space:nowrap}
+.acts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.acts li{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);padding:7px 10px}
+.acts .who{font-family:var(--font-display);font-size:15px;white-space:nowrap}
+.acts .todo{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;font-size:14px}
 .examples{display:flex;flex-wrap:wrap;gap:6px}
 .ex{background:transparent;border:1px dashed var(--line);color:var(--muted);padding:3px 9px;font-size:13px;cursor:pointer;text-align:left;border-radius:0}
 .ex:hover{color:var(--fg);border-color:var(--accent)}
@@ -143,6 +153,7 @@ details.step summary .brief{flex:1 1 180px;font-size:13px;color:var(--muted);min
 .staff{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
 .sc{display:flex;gap:9px;background:var(--panel2);border:1px solid var(--line);padding:8px;min-width:0;text-align:left;cursor:pointer;border-radius:0;width:100%}
 .sc:hover{border-color:var(--accent)}
+.sc.sel{border-color:var(--accent);background:#4d3232}
 .sc canvas{flex:none;width:36px;height:48px;image-rendering:pixelated;background:#b97a43;border:2px solid #1d1512}
 .sc .n{font-family:var(--font-display);font-size:16px;line-height:1.2;display:block}
 .sc .n small{font-family:var(--font-body);font-size:12px;color:var(--muted);margin-left:5px}
@@ -180,7 +191,13 @@ details.step summary .brief{flex:1 1 180px;font-size:13px;color:var(--muted);min
       </div>
 
       <form class="composer" id="composer">
-        <label for="ask">대표님, 말씀하세요</label>
+        <div class="chead">
+          <label for="ask" id="askLabel">대표님, 말씀하세요</label>
+          <div class="modes" role="group" aria-label="맡기는 방식">
+            <button class="mode" type="button" data-mode="task" aria-pressed="true">일 맡기기</button>
+            <button class="mode" type="button" data-mode="meeting" aria-pressed="false">회의 열기</button>
+          </div>
+        </div>
         <div class="pick" id="pick" hidden></div>
         <div class="row">
           <textarea id="ask" rows="2" placeholder="맡길 일을 적어 주세요. 예) 다음 주 인스타 카드뉴스 주제 5개 뽑아줘"></textarea>
@@ -579,7 +596,7 @@ function initOffice() {
 }
 
 /* ───────── 상태와 저장 ───────── */
-const state = { tasks: new Map(), profile: { company: '', text: '' }, tab: 'approval', sel: null, running: null, queue: [], live: null, loaded: false, dbNote: '', sampleOk: null, pick: null };
+const state = { tasks: new Map(), profile: { company: '', text: '' }, tab: 'approval', sel: null, running: null, queue: [], live: null, loaded: false, dbNote: '', sampleOk: null, picks: [], mode: 'task', skills: {} };
 let db = null, sample = null, ctl = null;
 async function saveTask(t) {
   t.updatedAt = Date.now(); state.tasks.set(t.id, clone(t));
@@ -686,7 +703,7 @@ async function stageWork(t) {
     setWorking(s.id, true); liveStart(t.id, 'step' + i, s.id);
     const before = t.steps.slice(0, i).filter(x => x.text).map(x => `[${who(x.staff).name}(${who(x.staff).role})의 자료]\n${x.text}`).join('\n\n');
     const prompt = `${base(s)}
-${s.out ? '[내가 일하는 방식]\n' + s.out + '\n' : ''}
+${s.out ? '[내가 일하는 방식]\n' + s.out + '\n' : ''}${state.skills[s.id] ? '[대표님이 평소 쓰는 작업 규칙: 반드시 따릅니다]\n' + state.skills[s.id] + '\n' : ''}
 [대표님 요청]
 ${t.request}
 [회의 결론]
@@ -746,6 +763,106 @@ ${t.deliverable}`, ({ text }) => liveText(text));
   t.status = 'done'; t.doneAt = Date.now(); await saveTask(t);
   hop((t.steps || []).map(x => who(x.staff).id).concat('qa')); say('qa', '메모 반영해서 보관했어요', 2600);
 }
+/* 회의: 참석자가 차례로 의견을 말하고, 비서실장이 회의록과 다음 할 일을 정리한다 */
+async function stageDiscuss(t) {
+  t.status = 'meeting';
+  if (!t.steps.length) {
+    await saveTask(t);
+    if (!sample) throw { code: 'no_sample' };
+    let ids = [...new Set((t.attendees || []).filter(id => byId[id] && id !== 'chief'))].slice(0, 5);
+    setView(0);
+    if (!ids.length) {
+      setCaption('회의 준비 · 한결(비서실장)이 참석자를 부르고 있어요', 'busy'); setWorking('chief', true); say('chief', '누구를 부를까…', 0);
+      const roster = MAKERS.map(id => { const s = byId[id]; return `- ${id} | ${s.role} (${s.teamName}) | ${s.does}`; }).join('\n');
+      let plan;
+      try {
+        plan = await sample.json(`${base(byId.chief)}
+
+대표님이 아래 안건으로 회의를 열라고 했습니다. 안건에 꼭 필요한 직원 3~4명을 고르세요. 서로 다른 관점이 나오도록 되도록 다른 팀에서 고릅니다.
+[회의 안건]
+${t.request}
+[직원 명단: id | 직함 (팀) | 하는 일]
+${roster}
+아래 모양의 JSON만 답하세요. attendees에는 명단의 id를 그대로 씁니다.
+{"title":"회의 제목(18자 이내)","attendees":["program","product","funnel"]}`, { signal: ctl.signal, cache: false, modelTier: 'quick' });
+      } finally { setWorking('chief', false); hush('chief'); }
+      ids = [...new Set((Array.isArray(plan && plan.attendees) ? plan.attendees : []).filter(id => MAKERS.includes(id)))].slice(0, 4);
+      if (!ids.length) ids = ['program', 'product', 'brand'];
+      if (plan && plan.title) t.title = String(plan.title).slice(0, 30);
+    }
+    t.attendees = ids; t.steps = ids.map(id => ({ staff: id, brief: '안건에 대한 의견', text: '', done: false }));
+    await saveTask(t);
+  }
+  const ids = t.steps.map(s => who(s.staff).id);
+  chars.chief.seat = 0; ids.forEach((id, i) => { chars[id].seat = i + 1; });
+  setView(0); meetingOn = true; floorDots();
+  setCaption(`회의 중 · ${ids.map(id => byId[id].name).join(', ')}이 회의실로 모이고 있어요`, 'busy');
+  ['chief', ...ids].forEach(id => go(id, 'meet')); say('chief', '회의 시작할게요', 3000);
+  try {
+    await pause(7500);
+    for (let i = 0; i < t.steps.length; i++) {
+      const st = t.steps[i]; if (st.done) continue;
+      const s = who(st.staff);
+      setCaption(`회의 중 · ${s.name}(${s.role})이 말하고 있어요`, 'busy'); liveStart(t.id, 'step' + i, s.id);
+      const said = t.steps.slice(0, i).filter(x => x.text).map(x => `${who(x.staff).name}(${who(x.staff).role}): ${x.text}`).join('\n\n');
+      try {
+        const r = await ask(`${base(s)}
+
+지금 회의 중입니다. 내 담당 분야의 관점에서 안건에 대한 의견을 말합니다.
+[회의 안건]
+${t.request}
+${said ? '[앞에서 나온 발언]\n' + said + '\n' : ''}[말하는 규칙]
+- 5문장 이내로, 말하듯이 씁니다. 제목과 목록 기호는 쓰지 않습니다.
+- 내 분야에서 할 수 있는 구체적인 제안 1~2개와 걱정되는 점 1개를 말합니다.
+- 앞사람과 같은 말을 되풀이하지 않습니다. 생각이 다르면 이유와 함께 다르다고 말합니다.
+- "대표님께 여쭐 것"은 따로 적지 않습니다. 꼭 필요하면 말 속에 질문 하나로 넣습니다.`, ({ text }) => liveText(text));
+        st.text = r.text.trim(); st.done = true;
+      } finally { liveEnd(); }
+      await saveTask(t);
+    }
+  } finally { meetingOn = false; floorDots(); }
+  t.status = 'review'; await saveTask(t);
+}
+async function stageMinutes(t) {
+  setView(0); setCaption('회의록 정리 중 · 한결(비서실장)이 쓰고 있어요', 'busy');
+  allHome(); setWorking('chief', true); liveStart(t.id, 'review', 'chief');
+  const said = t.steps.map(x => `${who(x.staff).name}(${who(x.staff).role}): ${x.text}`).join('\n\n');
+  const people = t.steps.map(x => `- ${who(x.staff).id} | ${who(x.staff).name}(${who(x.staff).role})`).join('\n');
+  try {
+    const r = await ask(`${base(byId.chief)}
+
+방금 끝난 회의의 회의록을 대표님 결재용으로 씁니다. 발언에 없는 내용을 지어내지 않습니다.
+[회의 안건]
+${t.request}
+[발언]
+${said}
+${t.memo ? '[대표님이 지난 회의록을 반려하며 남긴 메모]\n' + t.memo + '\n메모를 반영해 다시 씁니다.\n' : ''}[회의록 구성]
+# 회의 제목
+## 결론 (2~3문장)
+## 대표님이 정해 주실 것 (목록. 없으면 "없음")
+## 나온 의견 (참석자별 한 줄)
+
+출력 형식: 회의록 본문을 먼저 씁니다. 그다음 줄에 ===할 일=== 이라고 쓰고, 회의에서 나온 다음 할 일을 한 줄에 하나씩 "직원id | 할 일 한 문장" 모양으로 최대 5개 적습니다. 직원id는 아래 참석자 id만 씁니다. 할 일은 그 직원이 글로 만들어 올 수 있는 결과물로 적습니다.
+[참석자 id]
+${people}`, ({ text }) => liveText(text));
+    const parts = r.text.split(/\n?=+\s*할\s*일\s*=+\n?/);
+    t.deliverable = parts[0].trim(); t.qaNote = r.truncated ? '회의록이 길어 끝이 잘렸을 수 있습니다.' : '';
+    t.actions = (parts[1] || '').split('\n').map(l => l.match(/^\s*[-*]?\s*([a-z]+)\s*\|\s*(.+)$/)).filter(m => m && MAKERS.includes(m[1])).slice(0, 5).map(m => ({ staff: m[1], todo: m[2].trim().slice(0, 300) }));
+  } finally { setWorking('chief', false); liveEnd(); }
+  t.status = 'approval'; t.round = t.round || 1; await saveTask(t);
+  announceApproval();
+}
+async function dispatch(meetId, only) {
+  const cur = state.tasks.get(meetId); if (!cur || cur.status !== 'done') return;
+  const m = clone(cur), made = [];
+  for (let i = 0; i < (m.actions || []).length; i++) {
+    const a = m.actions[i]; if (a.task || (only != null && only !== i)) continue;
+    const s = who(a.staff), id = 't' + Date.now().toString(36) + i;
+    const t = { id, request: `${a.todo}\n\n[이 일이 나온 회의록]\n${(m.deliverable || '').slice(0, 3000)}`, title: a.todo.slice(0, 24), status: 'working', round: 1, pick: s.id, project: m.title || '회의', summary: `회의 "${m.title || ''}"에서 ${s.name}(${s.role})에게 맡긴 일`, steps: [{ staff: s.id, brief: a.todo, text: '', done: false }], history: [], createdAt: Date.now() + i };
+    a.task = id; state.tasks.set(id, clone(t)); if (db) { try { await db.doc('tasks/' + id).set(t); } catch (e) {} } made.push(id);
+  }
+  await saveTask(m); made.forEach(enqueue);
+}
 function announceApproval() {
   setView(0); go('chief', 'ceo'); say('chief', '대표님, 결재 올렸습니다', 4200);
   setTimeout(() => { if (chars.chief.loc === 'ceo' || chars.chief.dest === 'ceo') go('chief', 'desk'); }, 7000);
@@ -756,9 +873,14 @@ async function runTask(id) {
   const t = clone(cur); t.error = ''; t.paused = false; t.steps = t.steps || [];
   state.running = id; ctl = new AbortController(); refreshStatus(); render();
   try {
-    if (t.status === 'queued' || t.status === 'meeting') await stageMeeting(t);
-    if (t.status === 'working' || t.status === 'rework') await stageWork(t);
-    if (t.status === 'review') await stageReview(t);
+    if (t.kind === 'meeting') {
+      if (t.status === 'queued' || t.status === 'meeting') await stageDiscuss(t);
+      if (t.status === 'review') await stageMinutes(t);
+    } else {
+      if (t.status === 'queued' || t.status === 'meeting') await stageMeeting(t);
+      if (t.status === 'working' || t.status === 'rework') await stageWork(t);
+      if (t.status === 'review') await stageReview(t);
+    }
     if (t.status === 'finalizing') await stageFinalize(t);
   } catch (e) {
     const code = e && e.code;
@@ -775,7 +897,9 @@ function enqueue(id) { if (!state.queue.includes(id) && state.running !== id) st
 
 async function submit(text) {
   const t = { id: 't' + Date.now().toString(36), request: text, title: text.slice(0, 24), status: 'queued', round: 1, steps: [], history: [], createdAt: Date.now() };
-  if (state.pick) { t.pick = state.pick; setPick(null); }
+  if (state.mode === 'meeting') { t.kind = 'meeting'; t.attendees = state.picks.filter(id => id !== 'chief').slice(0, 5); }
+  else if (state.picks[0]) t.pick = state.picks[0];
+  state.picks = []; renderPicks(); if (state.tab === 'staff' && !state.sel) render();
   await saveTask(t); state.tab = 'tasks'; state.sel = t.id; render(); enqueue(t.id);
 }
 async function decide(id, ok) {
@@ -786,6 +910,7 @@ async function decide(id, ok) {
   t.history.push({ at: Date.now(), kind: ok ? 'approve' : 'reject', memo, round: t.round || 1 });
   if (ok && !memo) { t.status = 'done'; t.doneAt = Date.now(); }
   else if (ok) { t.status = 'finalizing'; t.finalMemo = memo; }
+  else if (t.kind === 'meeting') { t.status = 'review'; t.round = (t.round || 1) + 1; t.memo = memo; }
   else {
     t.status = 'rework'; t.round = (t.round || 1) + 1; t.memo = memo;
     if (!t.steps.length) t.steps = [{ staff: 'cardnews', brief: '대표님 메모를 반영해 문서를 다시 작성', text: '', done: false }];
@@ -795,16 +920,35 @@ async function decide(id, ok) {
   await saveTask(t);
   const team = t.steps.map(x => who(x.staff).id);
   if (t.status === 'done') { hop(team.concat('chief', 'qa')); say('chief', '승인 감사합니다!', 2600); state.sel = id; }
-  else if (!ok) say(team[0] || 'chief', '다시 해볼게요', 2200);
+  else if (!ok) say(t.kind === 'meeting' ? 'chief' : (team[0] || 'chief'), t.kind === 'meeting' ? '회의록 다시 쓸게요' : '다시 해볼게요', 2200);
   refreshStatus(); render();
   if (t.status !== 'done') enqueue(id);
 }
-function setPick(id) {
-  state.pick = id; const el = $('#pick');
-  if (!id) { el.hidden = true; el.replaceChildren(); return; }
-  const s = byId[id];
-  el.replaceChildren('담당 지정', h('b', { text: `${s.name} · ${s.role}` }), h('button', { class: 'link', type: 'button', style: 'align-self:center', onclick: () => setPick(null) }, '지정 취소'));
-  el.hidden = false;
+function renderPicks() {
+  const el = $('#pick'), meet = state.mode === 'meeting', kids = [];
+  if (state.picks.length) {
+    kids.push(meet ? '참석자' : '담당 지정');
+    for (const id of state.picks) { const s = byId[id]; kids.push(h('b', null, `${s.name} · ${s.role}`, h('button', { class: 'x', type: 'button', 'aria-label': `${s.name} 빼기`, onclick: () => { state.picks = state.picks.filter(x => x !== id); renderPicks(); if (state.tab === 'staff' && !state.sel) render(); } }, '×'))); }
+  }
+  if (meet) kids.push(h('button', { class: 'link', type: 'button', style: 'align-self:center', onclick: () => { state.tab = 'staff'; state.sel = null; render(); $('.panel').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' }); } }, state.picks.length ? '참석자 더 고르기 (최대 5명)' : '참석자 고르기 (안 고르면 비서실장이 부릅니다)'));
+  el.replaceChildren(...kids); el.hidden = !kids.length;
+}
+function togglePick(id) {
+  if (state.mode === 'meeting') { if (state.picks.includes(id)) state.picks = state.picks.filter(x => x !== id); else if (state.picks.length < 5) state.picks.push(id); }
+  else state.picks = state.picks[0] === id ? [] : [id];
+  renderPicks();
+}
+const EX = { task: ['다음 주 인스타 카드뉴스 주제 5개 뽑아줘', '무료특강 하루 전 리마인드 안내문 써줘', '도서관에 보낼 AI 강의 제안서 초안 써줘'], meeting: ['다음 달 무료특강 주제를 무엇으로 할지', '인스타 팔로워를 무료특강 신청으로 잇는 방법', '내년 상반기에 새로 열 유료 강의 아이디어'] };
+function setMode(m) {
+  state.mode = m; const meet = m === 'meeting';
+  if (!meet) state.picks = state.picks.filter(id => id !== 'qa').slice(0, 1);
+  document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m ? 'true' : 'false'));
+  $('#askLabel').textContent = meet ? '회의 안건을 적어 주세요' : '대표님, 말씀하세요';
+  $('#send').textContent = meet ? '회의 열기' : '맡기기';
+  $('#ask').placeholder = meet ? '함께 이야기할 안건을 적어 주세요. 예) 다음 달 무료특강 주제를 무엇으로 할지' : '맡길 일을 적어 주세요. 예) 다음 주 인스타 카드뉴스 주제 5개 뽑아줘';
+  $('#examples').replaceChildren(...EX[m].map(x => h('button', { class: 'ex', type: 'button', onclick: () => { const a = $('#ask'); a.value = x; a.focus(); } }, x)));
+  if (state.sampleOk !== false) $('#composerNote').textContent = meet ? '참석자들이 회의실에 모여 차례로 의견을 말하고, 비서실장이 회의록과 다음 할 일을 정리해 결재를 올립니다. 승인하면 할 일을 담당 직원에게 바로 맡길 수 있어요.' : NOTE_TASK;
+  renderPicks(); if (state.tab === 'staff' && !state.sel) render();
 }
 
 /* ───────── 화면 그리기 ───────── */
@@ -829,12 +973,12 @@ async function copyText(text, btn) {
   try { await navigator.clipboard.writeText(text); btn.textContent = '복사했어요'; }
   catch (e) { const ta = h('textarea', { readonly: true, 'aria-label': '복사할 문서' }); ta.value = text; btn.after(ta); ta.focus(); ta.select(); btn.textContent = '아래 글을 직접 복사해 주세요'; }
 }
-function pill(t) { const run = state.running === t.id; let [label, cls] = STATUS[t.status] || ['?', 'queued']; if (RUN.includes(t.status) && !run && t.status !== 'queued') { label = '멈춤'; cls = 'stop'; } return h('span', { class: 'pill ' + cls, text: label }); }
+function pill(t) { const run = state.running === t.id; let [label, cls] = STATUS[t.status] || ['?', 'queued']; if (t.kind === 'meeting' && t.status === 'review') label = '회의록 정리'; if (RUN.includes(t.status) && !run && t.status !== 'queued') { label = '멈춤'; cls = 'stop'; } return h('span', { class: 'pill ' + cls, text: label }); }
 function itemCard(t) {
   return h('button', { class: 'item', type: 'button', onclick: () => { state.sel = t.id; render(); } },
     h('span', { class: 't' }, h('strong', { text: t.title || '제목 없는 업무' }), pill(t)),
     h('span', { class: 'q', text: t.request || '' }),
-    h('span', { class: 'm', text: `${fmt(t.createdAt)}${(t.round || 1) > 1 ? ` · ${t.round}차 결재` : ''}${(t.steps || []).length ? ' · ' + [...new Set(t.steps.map(x => who(x.staff).name))].join(', ') : ''}${t.source ? ' · ' + t.source : ''}` }));
+    h('span', { class: 'm', text: `${fmt(t.createdAt)}${t.kind === 'meeting' ? ' · 회의' : ''}${t.project ? ' · 프로젝트: ' + t.project : ''}${(t.round || 1) > 1 ? ` · ${t.round}차 결재` : ''}${(t.steps || []).length ? ' · ' + [...new Set(t.steps.map(x => who(x.staff).name))].join(', ') : ''}${t.source ? ' · ' + t.source : ''}` }));
 }
 const loadingCard = () => [h('div', { class: 'empty' }, h('strong', { text: '서류를 가져오는 중' }), '잠시만 기다려 주세요.')];
 function viewApproval() {
@@ -859,11 +1003,11 @@ function viewStaff() {
   const card = s => {
     const c = h('canvas', { width: 18, height: 24, 'aria-hidden': 'true' }); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(chars[s.id].set.f[0], 0, -2);
     const st = s.id === 'chief' ? `회의 ${stat.chief.n}번` : `처리 ${stat[s.id].n}건 · 쓴 글 ${stat[s.id].chars.toLocaleString('ko-KR')}자`;
-    const pickable = s.id !== 'chief' && s.id !== 'qa';
-    return h('button', { class: 'sc', type: 'button', title: pickable ? '이 직원을 담당으로 지정' : s.role, onclick: () => { setView(s.floor); say(s.id, `${s.name} · ${s.role}`, 2800); if (pickable) { setPick(s.id); $('#ask').focus(); } } },
-      c, h('span', null, h('span', { class: 'n' }, s.name, h('small', { text: s.role })), h('span', { class: 'd', text: s.does }), h('span', { class: 'st', text: st })));
+    const meet = state.mode === 'meeting', pickable = s.id !== 'chief' && (meet || s.id !== 'qa');
+    return h('button', { class: 'sc' + (state.picks.includes(s.id) ? ' sel' : ''), type: 'button', 'aria-pressed': pickable ? (state.picks.includes(s.id) ? 'true' : 'false') : null, title: pickable ? (meet ? '회의 참석자로 고르기' : '이 직원을 담당으로 지정') : s.role, onclick: () => { setView(s.floor); say(s.id, `${s.name} · ${s.role}`, 2800); if (pickable) { togglePick(s.id); render(); if (!meet && state.picks.length) $('#ask').focus(); } } },
+      c, h('span', null, h('span', { class: 'n' }, s.name, h('small', { text: s.role }), state.skills[s.id] ? h('span', { class: 'badge', text: '스킬 규칙' }) : null), h('span', { class: 'd', text: s.does }), h('span', { class: 'st', text: st })));
   };
-  const out = [h('p', { class: 'note', text: '직원을 누르면 그 직원을 담당으로 지정해 일을 맡길 수 있어요. 지정하지 않으면 비서실장이 고릅니다.' })];
+  const out = [h('p', { class: 'note', text: state.mode === 'meeting' ? '회의에 부를 직원을 눌러 고르세요(최대 5명). 고르지 않으면 비서실장이 안건에 맞는 직원을 부릅니다.' : '직원을 누르면 그 직원을 담당으로 지정해 일을 맡길 수 있어요. 지정하지 않으면 비서실장이 고릅니다. "스킬 규칙" 표시가 있는 직원은 대표님 스킬의 글 규칙대로 씁니다.' })];
   for (const d of DIVS) {
     const teams = Object.keys(TEAMS).filter(k => TEAMS[k][1] === d), n = STAFF.filter(s => s.div === d).length;
     out.push(h('div', { class: 'div' }, h('h3', null, d, h('small', { text: n + '명' })),
@@ -900,16 +1044,24 @@ function viewDetail(t) {
   }
   if (t.deliverable) {
     const copyBtn = h('button', { class: 'btn ghost', type: 'button' }, '문서 복사'); copyBtn.addEventListener('click', () => copyText(t.deliverable, copyBtn));
-    out.push(h('div', { class: 'sec' }, h('h3', { text: t.status === 'done' ? 'FINAL DOCUMENT' : 'DOCUMENT FOR APPROVAL' }), md(t.deliverable),
-      t.qaNote ? h('div', { class: 'qa' }, h('b', { text: '검수 메모 · 새벽' }), t.qaNote) : null, h('div', { class: 'actions' }, copyBtn)));
+    out.push(h('div', { class: 'sec' }, h('h3', { text: t.kind === 'meeting' ? 'MEETING MINUTES' : t.status === 'done' ? 'FINAL DOCUMENT' : 'DOCUMENT FOR APPROVAL' }), md(t.deliverable),
+      t.qaNote ? h('div', { class: 'qa' }, h('b', { text: t.kind === 'meeting' ? '알림' : '검수 메모 · 새벽' }), t.qaNote) : null, h('div', { class: 'actions' }, copyBtn)));
   }
-  if (live && (live.key === 'review' || live.key === 'final')) out.push(h('div', { class: 'sec' }, h('h3', { text: live.key === 'final' ? 'FINALIZING' : 'REVIEWING' }), h('pre', { class: 'raw', id: 'liveText', text: live.text || '생각하는 중…' })));
-  out.push(h('div', { class: 'sec' }, h('h3', { text: 'REQUEST' }), h('div', { class: 'quote', text: t.request || '' }), t.pick && byId[t.pick] ? h('p', { class: 'note', text: `담당 지정: ${byId[t.pick].name} · ${byId[t.pick].role}` }) : null));
+  if (t.actions && t.actions.length) {
+    const open = t.actions.some(a => !a.task);
+    out.push(h('div', { class: 'sec' }, h('h3', { text: 'NEXT ACTIONS' }),
+      h('ul', { class: 'acts' }, t.actions.map((a, i) => { const s = who(a.staff), lt = a.task && state.tasks.get(a.task);
+        return h('li', null, h('span', { class: 'who', text: `${s.name} · ${s.role}` }), h('span', { class: 'todo', text: a.todo }),
+          lt ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { state.sel = lt.id; render(); } }, (STATUS[lt.status] || ['?'])[0] + ' 보기') : a.task ? h('span', { class: 'note', text: '맡김' }) : t.status === 'done' ? h('button', { class: 'btn ghost', type: 'button', onclick: () => dispatch(t.id, i) }, '맡기기') : null); })),
+      t.status === 'done' ? (open ? h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => dispatch(t.id, null) }, '할 일 모두 맡기기'), h('span', { class: 'note', text: '한 건씩 차례로 작업해 결재를 올립니다.' })) : null) : h('p', { class: 'note', text: '회의록을 승인하면 할 일을 담당 직원에게 맡길 수 있어요.' })));
+  }
+  if (live && (live.key === 'review' || live.key === 'final')) out.push(h('div', { class: 'sec' }, h('h3', { text: live.key === 'final' ? 'FINALIZING' : t.kind === 'meeting' ? 'WRITING MINUTES' : 'REVIEWING' }), h('pre', { class: 'raw', id: 'liveText', text: live.text || '생각하는 중…' })));
+  out.push(h('div', { class: 'sec' }, h('h3', { text: t.kind === 'meeting' ? 'AGENDA' : 'REQUEST' }), h('div', { class: 'quote', text: (t.request || '').split('\n\n[이 일이 나온 회의록]')[0] }), t.project ? h('p', { class: 'note', text: `프로젝트: ${t.project}` }) : null, t.pick && byId[t.pick] ? h('p', { class: 'note', text: `담당 지정: ${byId[t.pick].name} · ${byId[t.pick].role}` }) : null));
   if (t.summary || (t.steps && t.steps.length)) {
-    out.push(h('div', { class: 'sec' }, h('h3', { text: 'MEETING NOTE' }), t.summary ? h('div', { text: t.summary }) : null,
+    out.push(h('div', { class: 'sec' }, h('h3', { text: t.kind === 'meeting' ? 'DISCUSSION' : 'MEETING NOTE' }), t.summary ? h('div', { text: t.summary }) : null,
       h('div', { class: 'steps' }, (t.steps || []).map((st, i) => {
         const s = who(st.staff), isLive = live && live.key === 'step' + i;
-        const stateTxt = isLive ? '작성 중' : st.done ? '완료' : st.text ? '다시 쓸 예정' : '대기';
+        const stateTxt = isLive ? (t.kind === 'meeting' ? '말하는 중' : '작성 중') : st.done ? (t.kind === 'meeting' ? '발언' : '완료') : st.text ? '다시 쓸 예정' : '대기';
         return h('details', { class: 'step', open: isLive }, h('summary', null, h('span', { class: 'who', text: `${s.name} · ${s.role}` }), h('span', { class: 'pill ' + (isLive ? 'run' : st.done ? 'done' : 'queued'), text: stateTxt }), h('span', { class: 'brief', text: st.brief })),
           h('pre', { class: 'raw', id: isLive ? 'liveText' : null, text: isLive ? (live.text || '생각하는 중…') : (st.text || '아직 쓰지 않았어요.') }));
       }))));
@@ -952,9 +1104,10 @@ function refreshStatus() {
 function tick() { const d = new Date(), z = n => String(n).padStart(2, '0'); $('#clock').textContent = `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())} ${'일월화수목금토'[d.getDay()]} ${z(d.getHours())}:${z(d.getMinutes())}`; }
 
 /* ───────── 시작 ───────── */
-const EXAMPLES = ['다음 주 인스타 카드뉴스 주제 5개 뽑아줘', '무료특강 하루 전 리마인드 안내문 써줘', '도서관에 보낼 AI 강의 제안서 초안 써줘'];
+const NOTE_TASK = $('#composerNote').textContent;
 function initUI() {
-  $('#examples').append(...EXAMPLES.map(x => h('button', { class: 'ex', type: 'button', onclick: () => { const a = $('#ask'); a.value = x; a.focus(); } }, x)));
+  document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  setMode('task');
   for (const tab of document.querySelectorAll('.tab')) tab.addEventListener('click', () => { state.tab = tab.dataset.tab; state.sel = null; render(); });
   $('#composer').addEventListener('submit', e => { e.preventDefault(); const a = $('#ask'), v = a.value.trim(); if (!v) { a.focus(); return; } a.value = ''; submit(v.slice(0, 6000)); });
   $('#ask').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#composer').requestSubmit(); } });
@@ -978,9 +1131,10 @@ async function connect() {
     if (!snap.metadata.fromCache) { clearTimeout(slow); if (state.dbNote.startsWith('서류를')) state.dbNote = ''; }
     state.loaded = true; render(); if (!state.running) refreshStatus();
   }, () => { clearTimeout(slow); state.loaded = true; state.dbNote = '저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.'; render(); });
+  db.doc('office/skills').onSnapshot(s => { const v = s.exists && s.data(), o = {}; if (v) for (const k in v) if (byId[k] && typeof v[k] === 'string') o[k] = v[k].slice(0, 3000); state.skills = o; if (state.tab === 'staff' && !state.sel) render(); }, () => {});
   db.doc('office/profile').onSnapshot(s => { const v = s.exists && s.data(); if (v) { state.profile = { company: String(v.company || ''), text: String(v.text || '') }; if (state.tab === 'staff' && !state.sel && document.activeElement && !['profileText', 'profileName'].includes(document.activeElement.id)) { const a = $('#profileText'), b = $('#profileName'); if (a) a.value = state.profile.text; if (b) b.value = state.profile.company; } } }, () => {});
 }
 initOffice(); initUI(); render(); refreshStatus(); connect();
-window.__office = { state, go, say, setWorking, setView, chars, STAFF };
+window.__office = { state, go, say, setWorking, setView, setMode, chars, STAFF };
 })();
 </script>
