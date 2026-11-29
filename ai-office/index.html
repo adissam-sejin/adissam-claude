@@ -133,7 +133,10 @@ details.step summary .brief{flex:1 1 180px;font-size:13px;color:var(--muted);min
 .doc h4:first-child,.doc h5:first-child{margin-top:0}
 .doc p{margin:5px 0;max-width:65ch} .doc ul,.doc ol{margin:5px 0;padding-left:1.3em} .doc li{margin:2px 0}
 .doc hr{border:0;border-top:1px dashed #D9D4CA;margin:12px 0}
-.doc pre{white-space:pre;overflow-x:auto;font-size:12px;margin:6px 0}
+.doc .tw{overflow-x:auto;margin:8px 0}
+.doc table{border-collapse:collapse;font-size:13px}
+.doc th,.doc td{border:1px solid #D9D4CA;padding:4px 8px;text-align:left;vertical-align:top}
+.doc th{background:#e9e4d8;font-weight:600}
 .qa{border:2px solid var(--amber);padding:8px 12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .qa b{font-family:var(--font-display);font-weight:400;color:var(--amber);display:block}
 .decide{display:flex;flex-direction:column;gap:8px;border:2px solid var(--amber);padding:12px;background:var(--panel2)}
@@ -619,7 +622,7 @@ ${p.text || '(회사 소개가 아직 없습니다. 콘텐츠를 만드는 1인 
 - 대표님이 준 사실만 씁니다. 인터넷 검색은 할 수 없습니다. 확실하지 않은 사실, 수치, 날짜, 최신 소식은 지어내지 말고 [확인 필요]라고 표시합니다.
 - 정보가 부족해도 지어내서 채우지 않습니다. 문서 맨 끝에 "대표님께 여쭐 것"으로 1~3개만 적습니다.
 - 후킹하는 표현, 과장, 진부한 도입을 쓰지 않습니다.
-- 서식은 제목(#, ##), 굵게(**), 목록(-)만 씁니다. 표는 쓰지 않습니다.`;
+- 서식은 제목(#, ##), 굵게(**), 목록(-), 표(| 칸 | 칸 |)만 씁니다. 표는 꼭 필요할 때만 씁니다.`;
 }
 const ERR = {
   not_granted: 'Claude 사용을 허용하지 않아 직원들이 일할 수 없어요. 페이지를 다시 열고 허용해 주세요.',
@@ -964,7 +967,12 @@ function md(text) {
     else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { list = null; root.append(h('hr')); }
     else if ((m = line.match(/^\s*[-*•]\s+(.*)/))) { if (!list || list.tagName !== 'UL') { list = h('ul'); root.append(list); } list.append(inline(h('li'), m[1])); }
     else if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (!list || list.tagName !== 'OL') { list = h('ol'); root.append(list); } list.append(inline(h('li'), m[1])); }
-    else if (/^\s*\|/.test(line)) { list = null; const lastEl = root.lastElementChild; if (lastEl && lastEl.tagName === 'PRE') lastEl.textContent += '\n' + line; else root.append(h('pre', { text: line })); }
+    else if (/^\s*\|/.test(line)) {
+      list = null; if (/^\s*\|[\s:|-]+\|?\s*$/.test(line)) continue;
+      let wrap = root.lastElementChild; if (!wrap || wrap.className !== 'tw') { wrap = h('div', { class: 'tw' }, h('table')); root.append(wrap); }
+      const tb = wrap.firstChild, head = !tb.rows.length, tr = h('tr');
+      line.trim().replace(/^\||\|$/g, '').split('|').forEach(c => tr.append(inline(h(head ? 'th' : 'td'), c.trim()))); tb.append(tr);
+    }
     else { list = null; root.append(inline(h('p'), line)); }
   }
   return root;
