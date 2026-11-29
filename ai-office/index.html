@@ -674,7 +674,7 @@ function initOffice() {
 }
 
 /* ───────── 상태와 저장 ───────── */
-const state = { tasks: new Map(), profile: { company: '', text: '' }, tab: 'approval', sel: null, running: null, queue: [], live: null, loaded: false, dbNote: '', sampleOk: null, picks: [], mode: 'task', join: false, skills: {} };
+const state = { tasks: new Map(), profile: { company: '', text: '', memos: [] }, tab: 'approval', sel: null, running: null, queue: [], live: null, loaded: false, dbNote: '', sampleOk: null, picks: [], mode: 'task', join: false, skills: {} };
 let db = null, sample = null, ctl = null;
 async function saveTask(t) {
   t.updatedAt = Date.now(); state.tasks.set(t.id, clone(t));
@@ -683,8 +683,8 @@ async function saveTask(t) {
 }
 async function removeTask(id) { state.tasks.delete(id); if (db) { try { await db.doc('tasks/' + id).delete(); } catch (e) {} } state.sel = null; render(); }
 const sorted = () => [...state.tasks.values()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-const RUN = ['queued', 'meeting', 'working', 'rework', 'review', 'finalizing'];
-const STATUS = { queued: ['대기', 'queued'], meeting: ['회의 중', 'run'], working: ['작업 중', 'run'], rework: ['다시 작업', 'run'], review: ['검수 중', 'run'], finalizing: ['마무리', 'run'], approval: ['결재 대기', 'approval'], talk: ['대표님 차례', 'approval'], done: ['승인 완료', 'done'] };
+const RUN = ['queued', 'replan', 'meeting', 'working', 'rework', 'review', 'finalizing'];
+const STATUS = { queued: ['대기', 'queued'], replan: ['메모대로 다시 짜기', 'run'], meeting: ['회의 중', 'run'], working: ['작업 중', 'run'], rework: ['다시 작업', 'run'], review: ['검수 중', 'run'], finalizing: ['마무리', 'run'], approval: ['결재 대기', 'approval'], talk: ['대표님 차례', 'approval'], done: ['승인 완료', 'done'] };
 
 /* ───────── 직원에게 일 시키기(Claude 호출) ───────── */
 function base(s) {
@@ -694,10 +694,11 @@ function base(s) {
 ${p.text || '(회사 소개가 아직 없습니다. 콘텐츠를 만드는 1인 사업자라고 가정합니다.)'}
 [공통 규칙]
 - 한국어로, 바로 쓸 수 있는 결과물만 씁니다. 인사말, 자기소개, 작업 과정 설명은 쓰지 않습니다.
-- 대표님이 준 사실만 씁니다. 인터넷 검색은 할 수 없습니다. 확실하지 않은 사실, 수치, 날짜, 최신 소식은 지어내지 말고 [확인 필요]라고 표시합니다.
-- 정보가 부족해도 지어내서 채우지 않습니다. 문서 맨 끝에 "대표님께 여쭐 것"으로 1~3개만 적습니다.
+- 대표님께 되묻지 않습니다. 질문으로 끝내지 않습니다. 정해지지 않은 것은 합리적으로 가정하고 끝까지 만들어 옵니다. 가정한 것은 문서 끝 "이렇게 가정했습니다"에 한 줄씩만 적습니다.
+- 아이디어, 방향, 기획안은 가정 위에서 구체적으로 제안하고, 내가 추천하는 안을 분명히 밝힙니다.
+- 지어내면 안 되는 것은 사실뿐입니다(이력, 수치, 날짜, 가격, 후기, 최신 소식). 인터넷 검색은 할 수 없으니 이런 것은 [확인 필요]로 둡니다.
 - 후킹하는 표현, 과장, 진부한 도입을 쓰지 않습니다.
-- 서식은 제목(#, ##), 굵게(**), 목록(-), 표(| 칸 | 칸 |)만 씁니다. 표는 꼭 필요할 때만 씁니다.`;
+- 서식은 제목(#, ##), 굵게(**), 목록(-), 표(| 칸 | 칸 |)만 씁니다. 표는 꼭 필요할 때만 씁니다.${(p.memos || []).length ? '\n[대표님이 전에 지시한 것: 계속 따릅니다]\n' + p.memos.map(m => '- ' + m).join('\n') : ''}`;
 }
 const ERR = {
   not_granted: 'Claude 사용을 허용하지 않아 직원들이 일할 수 없어요. 페이지를 다시 열고 허용해 주세요.',
@@ -726,40 +727,101 @@ function liveText(text) {
 function liveEnd() { if (state.live) hush(state.live.staffId); state.live = null; }
 const allHome = () => { STAFF.forEach(s => { const ch = chars[s.id]; if (ch.loc !== 'desk' || ch.route.length) go(s.id, 'desk'); }); const c = chars.ceo; if (c.loc !== 'ceoSeat' || c.route.length) go('ceo', 'ceoSeat'); };
 
-async function stageMeeting(t) {
-  t.status = 'meeting';
-  if (!t.steps.length) {
-    await saveTask(t);
-    if (!sample) throw { code: 'no_sample' };
-    setView(0); setCaption('접수 · 한결(비서실장)이 담당을 고르고 있어요', 'busy'); setWorking('chief', true); say('chief', '누가 맡으면 좋을까…', 0);
-    const roster = MAKERS.map(id => { const s = byId[id]; return `- ${id} | ${s.role} (${s.teamName}) | ${s.does}`; }).join('\n');
-    let plan;
-    try {
-      plan = await sample.json(`${base(byId.chief)}
+async function remember(facts) {
+  const cur = state.profile.memos || [], add = facts.filter(f => !cur.includes(f)); if (!add.length) return;
+  state.profile = Object.assign({}, state.profile, { memos: [...cur, ...add].slice(-30) });
+  if (db) { try { await db.doc('office/profile').set(state.profile); } catch (e) {} }
+}
+/* 비서실장이 대표님의 요청이나 반려 메모를 읽고, 회의인지 업무인지와 누가 할지를 정한다 */
+async function stagePlan(t) {
+  const first = t.status === 'queued';
+  if (!sample) throw { code: 'no_sample' };
+  t.status = first ? 'queued' : 'replan'; await saveTask(t);
+  setView(0); setCaption(first ? '접수 · 한결(비서실장)이 대표님 지시를 읽고 있어요' : '반려 접수 · 한결(비서실장)이 메모대로 다시 짜고 있어요', 'busy');
+  setWorking('chief', true); say('chief', first ? '누가 맡으면 좋을까…' : '메모대로 다시 짜겠습니다', 0);
+  const roster = MAKERS.map(id => { const s = byId[id]; return `- ${id} | ${s.role} (${s.teamName}) | ${s.does}`; }).join('\n');
+  const memos = (t.history || []).filter(x => x.memo).map(x => `${x.round || 1}차 ${x.kind === 'approve' ? '승인' : '반려'} 메모: ${x.memo}`).join('\n');
+  const prev = (t.steps || []).length ? `종류: ${t.kind === 'meeting' ? '회의' : '업무'}\n${t.kind === 'meeting' ? '참석자' : '담당'}: ${t.steps.map(x => `${x.staff}(${who(x.staff).role})`).join(', ')}\n올렸던 문서 앞부분:\n${(t.deliverable || '(아직 없음)').slice(0, 700)}` : '';
+  const forced = [];
+  if (first && t.kind === 'meeting') forced.push('- 대표님이 "회의 열기"를 골랐습니다. kind는 반드시 "meeting"입니다.');
+  if (first && (t.attendees || []).length) forced.push(`- 대표님이 직접 고른 참석자: ${t.attendees.join(', ')}. 이 사람들만 참석합니다.`);
+  if (first && t.pick && byId[t.pick]) forced.push(`- 대표님이 담당으로 지정한 직원: ${t.pick}. 반드시 포함합니다.`);
+  let plan;
+  try {
+    plan = await sample.json(`${base(byId.chief)}
 
-대표님이 아래 일을 맡겼습니다. 어느 직원이 무엇을 만들지 정하세요.
-[대표님 요청]
+대표님의 지시를 읽고 사무실이 지금 무엇을 할지 정합니다. 대표님이 시킨 것은 시킨 그대로 실행합니다. 대표님께 되묻지 않습니다.
+[대표님의 처음 요청]
 ${t.request}
-[직원 명단: id | 직함 (팀) | 하는 일]
+${prev ? '[지금까지 한 것]\n' + prev + '\n' : ''}${memos ? '[대표님이 결재하며 남긴 메모: 오래된 것부터. 마지막 메모가 지금 실행할 지시입니다]\n' + memos + '\n' : ''}[직원 명단: id | 직함 (팀) | 하는 일]
 ${roster}
-(검수 담당 새벽은 마지막에 자동으로 검사하므로 넣지 않습니다.)
+- qa | 검수 (대표실) | 회의에는 부를 수 있지만 업무 담당(steps)으로는 넣지 않습니다
 [정하는 규칙]
-- 요청에 가장 가까운 전문 직원을 고릅니다. 꼭 필요한 직원만 1~3명.
-- 앞사람의 결과를 뒷사람이 이어받는 순서로 나열합니다.
-- 직원들은 글만 쓸 수 있습니다. 이미지, 파일, 영상, 코드 실행이 필요한 일은 그 담당이 작업지시서를 씁니다.
-${t.pick && byId[t.pick] ? `- 대표님이 담당으로 지정한 직원: ${t.pick}. 반드시 포함합니다.\n` : ''}아래 모양의 JSON만 답하세요. staff에는 명단의 id를 그대로 씁니다.
-{"title":"업무 제목(18자 이내)","summary":"누가 무엇을 맡는지 2문장","steps":[{"staff":"cardnews","brief":"이 직원이 만들 결과물과 분량, 형식을 구체적으로"}],"talk":[{"staff":"cardnews","line":"회의에서 한 짧은 한마디(18자 이내)"}]}`,
-        { signal: ctl.signal, cache: false, modelTier: 'quick' });
-    } finally { setWorking('chief', false); hush('chief'); }
-    const steps = (Array.isArray(plan && plan.steps) ? plan.steps : []).filter(s => s && MAKERS.includes(s.staff) && typeof s.brief === 'string').slice(0, 3).map(s => ({ staff: s.staff, brief: s.brief.slice(0, 600), text: '', done: false }));
-    if (t.pick && byId[t.pick] && !steps.some(s => s.staff === t.pick)) steps.unshift({ staff: t.pick, brief: '대표님 요청을 맡은 분야에 맞게 결과물로 작성', text: '', done: false });
-    if (!steps.length) steps.push({ staff: 'cardnews', brief: '대표님 요청을 그대로 결과물로 작성', text: '', done: false });
-    t.title = String(plan && plan.title || t.request).slice(0, 30);
-    t.summary = String(plan && plan.summary || '').slice(0, 600);
-    t.steps = steps.slice(0, 3);
-    t.talk = (Array.isArray(plan && plan.talk) ? plan.talk : []).filter(x => x && byId[x.staff] && typeof x.line === 'string').slice(0, 3).map(x => ({ staff: x.staff, line: x.line.slice(0, 24) }));
-    await saveTask(t);
+${forced.length ? forced.join('\n') + '\n' : ''}- kind: 대표님이 회의, 의논, 모여서 이야기하기, 아이디어 회의를 시켰으면 "meeting". 담당 직원이 결과물을 써 오면 되는 일이면 "task". 메모에서 회의하라고 했으면 처음 종류와 상관없이 "meeting"입니다.
+- meeting이면 attendees에 참석자 id를 3~6명 넣습니다. 대표님이 사람을 늘리라고 했으면 그 수만큼 늘리고, 이름이나 직함을 말했으면 그 사람을 넣습니다. 전에 참석한 사람은 대표님이 빼라고 하지 않았으면 그대로 둡니다. 안건에 서로 다른 관점을 줄 수 있게 여러 팀에서 고릅니다. why에는 참석자마다 고른 이유를 한 줄로 씁니다.
+- task이면 steps에 담당 1~3명을 앞사람 결과를 뒷사람이 이어받는 순서로 넣고, brief에 만들 결과물과 분량, 형식을 구체적으로 씁니다. 직원들은 글만 쓸 수 있습니다.
+- redo: 메모가 있을 때만 봅니다. 다시 회의하라고 했거나, 방향이나 대상이 바뀌었거나, 참석자가 바뀌면 "discuss". 회의록의 표현이나 형식만 고치라는 뜻이면 "minutes".
+- join: 대표님이 회의에 직접 들어오겠다고 했으면 true, 아니면 false.
+- confirm: 대표님이 시작하기 전에 참석자나 담당을 먼저 결재받으라고 했으면 true. 그 뒤 메모에서 그만 묻고 시작하라고 했으면 false. 말이 없으면 false.
+- direction: 이번에 직원들이 반드시 따라야 할 대표님 지시를 빠짐없이 2~5문장으로 정리합니다. 메모가 여러 개면 모두 합쳐서 씁니다.
+- facts: 대표님 말씀 가운데 이번 일뿐 아니라 앞으로 모든 일에 계속 적용할 사실이나 원칙을 짧은 문장으로 넣습니다(예: 주력 대상, 발행 횟수, 더 이상 하지 않는 활동). 없으면 빈 배열.
+아래 모양의 JSON만 답하세요. id는 명단의 id를 그대로 씁니다.
+{"kind":"meeting","title":"제목(18자 이내)","direction":"","attendees":["brand","program","profile"],"why":{"brand":"고른 이유"},"redo":"discuss","join":false,"confirm":false,"steps":[{"staff":"cardnews","brief":""}],"summary":"task일 때 누가 무엇을 맡는지 2문장","talk":[{"staff":"cardnews","line":"짧은 한마디(18자 이내)"}],"facts":[]}`, { signal: ctl.signal, cache: false });
+  } finally { setWorking('chief', false); hush('chief'); }
+  const P = plan && typeof plan === 'object' ? plan : {}, wasMeeting = t.kind === 'meeting' && (t.steps || []).length > 0;
+  const kind = (first && t.kind === 'meeting') || P.kind === 'meeting' ? 'meeting' : P.kind === 'task' ? 'task' : (t.kind === 'meeting' ? 'meeting' : 'task');
+  if (first && P.title) t.title = String(P.title).slice(0, 30);
+  t.direction = String(P.direction || '').slice(0, 900);
+  const facts = (Array.isArray(P.facts) ? P.facts : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 200)).slice(0, 4);
+  if (facts.length) await remember(facts);
+  if (P.join === true) t.join = true;
+  const confirm = P.confirm === true, why = P.why && typeof P.why === 'object' ? P.why : {};
+  if (kind === 'meeting') {
+    const old = wasMeeting ? t.steps.map(x => x.staff) : [];
+    let ids = first && (t.attendees || []).length ? t.attendees.filter(id => byId[id] && id !== 'chief') : [...new Set((Array.isArray(P.attendees) ? P.attendees : []).filter(id => MAKERS.includes(id) || id === 'qa'))];
+    if (!ids.length) ids = old.length ? old : ['brand', 'program', 'product'];
+    ids = [...new Set(ids)].slice(0, 6);
+    const added = ids.filter(id => !old.includes(id)), prevSteps = wasMeeting ? t.steps : [];
+    t.chat = wasMeeting ? chatOf(t) : [];
+    t.kind = 'meeting'; t.attendees = ids;
+    t.steps = ids.map(id => prevSteps.find(x => x.staff === id) || { staff: id, brief: '안건에 대한 의견', text: '', done: false });
+    if (!first && t.memo) chatPush(t, 'ceo', t.memo);
+    const names = ids.map(id => byId[id].name);
+    if (added.length) {
+      chatPush(t, null, `한결님이 ${added.map(id => byId[id].name).join('님, ')}님${first && t.join ? '과 대표님' : ''}을 초대했습니다.`, 'sys');
+      const reasons = added.map(id => `${byId[id].name}(${byId[id].role})${typeof why[id] === 'string' && why[id] ? ': ' + why[id].slice(0, 90) : ''}`).join('\n');
+      chatPush(t, 'chief', first ? `오늘 안건은 "${t.request.split('\n')[0].slice(0, 120)}"입니다. 참석자는 이렇게 정했습니다.\n${reasons}` : `대표님 지시대로 참석자를 더 불렀습니다.\n${reasons}`);
+    }
+    const onlyMinutes = !first && P.redo === 'minutes' && !added.length && t.steps.some(x => x.text);
+    if (onlyMinutes) t.status = 'review';
+    else {
+      t.turnQ = ids.slice(); t.needPick = false; t.status = 'meeting';
+      chatPush(t, 'chief', first ? `${names.join(', ')} 순서로 의견 주세요.` : `대표님 말씀대로 다시 이야기하겠습니다. ${names.join(', ')} 순서로 의견 주세요.`);
+    }
+    if (confirm && !onlyMinutes) {
+      t.pending = 'roster'; t.afterOk = 'meeting'; t.status = 'approval';
+      t.rosterDoc = `# 회의 참석자 안\n\n${ids.map(id => `- **${byId[id].name} · ${byId[id].role}**${typeof why[id] === 'string' && why[id] ? ': ' + why[id].slice(0, 120) : ''}`).join('\n')}\n\n승인하시면 이 참석자로 바로 회의를 시작합니다.`;
+    }
+  } else {
+    let steps = (Array.isArray(P.steps) ? P.steps : []).filter(x => x && MAKERS.includes(x.staff) && typeof x.brief === 'string').slice(0, 3).map(x => ({ staff: x.staff, brief: x.brief.slice(0, 600) }));
+    if (first && t.pick && byId[t.pick] && !steps.some(x => x.staff === t.pick)) steps.unshift({ staff: t.pick, brief: '대표님 요청을 맡은 분야에 맞게 결과물로 작성' });
+    const prevSteps = !wasMeeting ? (t.steps || []) : [];
+    if (!steps.length) steps = prevSteps.length ? prevSteps.map(x => ({ staff: x.staff, brief: x.brief })) : [{ staff: 'cardnews', brief: '대표님 요청을 그대로 결과물로 작성' }];
+    t.kind = 'task';
+    t.steps = steps.slice(0, 3).map(x => { const o = prevSteps.find(y => y.staff === x.staff); return { staff: x.staff, brief: x.brief, text: o ? o.text : '', done: false }; });
+    t.summary = String(P.summary || t.summary || '').slice(0, 600);
+    t.talk = (Array.isArray(P.talk) ? P.talk : []).filter(x => x && byId[x.staff] && typeof x.line === 'string').slice(0, 3).map(x => ({ staff: x.staff, line: x.line.slice(0, 24) }));
+    t.status = first ? 'meeting' : 'rework';
+    if (confirm) {
+      t.pending = 'roster'; t.afterOk = t.status; t.status = 'approval';
+      t.rosterDoc = `# 담당 안\n\n${t.steps.map(x => `- **${who(x.staff).name} · ${who(x.staff).role}**: ${x.brief}`).join('\n')}\n\n승인하시면 이 담당으로 바로 시작합니다.`;
+    }
   }
+  await saveTask(t);
+  if (t.pending === 'roster') announceApproval();
+}
+/* 업무 시작 회의: 담당들이 회의실에 모였다가 자리로 돌아간다 */
+async function stageMeeting(t) {
   const team = [...new Set(t.steps.map(s => who(s.staff).id))].filter(id => id !== 'chief' && id !== 'qa');
   chars.chief.seat = 0; chars.qa.seat = 5; team.forEach((id, i) => { chars[id].seat = [1, 2, 3][i] || 4; });
   setView(0); meetingOn = true; floorDots();
@@ -786,7 +848,7 @@ ${s.out ? '[내가 일하는 방식]\n' + s.out + '\n' : ''}${state.skills[s.id]
 ${t.request}
 [회의 결론]
 ${t.summary || '(없음)'}
-[내가 맡은 일]
+${t.direction ? '[대표님 지시: 반드시 그대로 따릅니다]\n' + t.direction + '\n' : ''}[내가 맡은 일]
 ${st.brief}
 ${before ? '[앞 직원이 넘겨준 자료]\n' + before + '\n' : ''}${rework ? `[지난번 결재 문서]\n${t.deliverable || '(없음)'}\n[대표님이 반려하며 남긴 메모]\n${t.memo}\n메모를 반영해 내가 맡은 부분을 다시 씁니다.\n` : ''}
 내가 맡은 결과물만 작성하세요.`;
@@ -818,7 +880,7 @@ ${t.summary || '(없음)'}
 ${t.memo ? '[대표님이 지난번에 반려하며 남긴 메모]\n' + t.memo + '\n메모가 반영됐는지 확인하고, 빠졌으면 반영합니다.\n' : ''}[초안]
 ${drafts}
 
-출력 형식: 결재 문서 본문만 먼저 씁니다. 그다음 줄에 ===검수 메모=== 라고 쓰고, 대표님이 직접 확인해야 할 점을 1~3줄로 적습니다(없으면 "특이사항 없음").`, ({ text }) => liveText(text));
+출력 형식: 결재 문서 본문만 먼저 씁니다. 그다음 줄에 ===검수 메모=== 라고 쓰고, 대표님이 확인하면 좋은 사실을 1~3줄로 적습니다. 질문은 쓰지 않습니다(없으면 "특이사항 없음").`, ({ text }) => liveText(text));
     const parts = r.text.split(/\n?=+\s*검수\s*메모\s*=+\n?/);
     t.deliverable = parts[0].trim(); t.qaNote = (parts[1] || '').trim() + (r.truncated ? '\n문서가 길어 끝이 잘렸을 수 있습니다.' : '');
   } finally { setWorking('qa', false); liveEnd(); }
@@ -847,7 +909,7 @@ function chatOf(t) { return t.chat || (t.steps || []).filter(x => x.text).map(x 
 function chatLog(t, max) { const s = chatOf(t).filter(m => !m.kind).map(m => m.who === 'ceo' ? `대표님: ${m.text}` : `${who(m.who).name}(${who(m.who).role}): ${m.text}`).join('\n\n'); return s.length > max ? '…' + s.slice(-max) : s; }
 function seatMeeting(t) {
   const ids = t.steps.map(x => who(x.staff).id);
-  if (t.join) { chars.ceo.seat = 0; chars.chief.seat = 3; ids.forEach((id, i) => { chars[id].seat = [1, 2, 4, 5, 6][i]; }); go('ceo', 'meet'); }
+  if (t.join) { chars.ceo.seat = 0; chars.chief.seat = 3; ids.forEach((id, i) => { chars[id].seat = [1, 2, 4, 5, 6, 7][i]; }); go('ceo', 'meet'); }
   else { chars.chief.seat = 0; ids.forEach((id, i) => { chars[id].seat = i + 1; }); }
   ['chief', ...ids].forEach(id => go(id, 'meet'));
   return ids;
@@ -855,37 +917,6 @@ function seatMeeting(t) {
 async function stageDiscuss(t) {
   t.status = 'meeting';
   if (!sample) throw { code: 'no_sample' };
-  if (!t.steps.length) {
-    await saveTask(t);
-    let ids = [...new Set((t.attendees || []).filter(id => byId[id] && id !== 'chief'))].slice(0, 5);
-    setView(0);
-    if (!ids.length) {
-      setCaption('회의 준비 · 한결(비서실장)이 참석자를 부르고 있어요', 'busy'); setWorking('chief', true); say('chief', '누구를 부를까…', 0);
-      const roster = MAKERS.map(id => { const s = byId[id]; return `- ${id} | ${s.role} (${s.teamName}) | ${s.does}`; }).join('\n');
-      let plan;
-      try {
-        plan = await sample.json(`${base(byId.chief)}
-
-대표님이 아래 안건으로 회의를 열라고 했습니다. 안건에 꼭 필요한 직원 3~4명을 고르세요. 서로 다른 관점이 나오도록 되도록 다른 팀에서 고릅니다.
-[회의 안건]
-${t.request}
-[직원 명단: id | 직함 (팀) | 하는 일]
-${roster}
-아래 모양의 JSON만 답하세요. attendees에는 명단의 id를 그대로 씁니다.
-{"title":"회의 제목(18자 이내)","attendees":["program","product","funnel"]}`, { signal: ctl.signal, cache: false, modelTier: 'quick' });
-      } finally { setWorking('chief', false); hush('chief'); }
-      ids = [...new Set((Array.isArray(plan && plan.attendees) ? plan.attendees : []).filter(id => MAKERS.includes(id)))].slice(0, 4);
-      if (!ids.length) ids = ['program', 'product', 'brand'];
-      if (plan && plan.title) t.title = String(plan.title).slice(0, 30);
-    }
-    const names = ids.map(id => byId[id].name);
-    t.attendees = ids; t.steps = ids.map(id => ({ staff: id, brief: '안건에 대한 의견', text: '', done: false }));
-    t.chat = [];
-    chatPush(t, null, `한결님이 ${names.join('님, ')}님${t.join ? '과 대표님' : ''}을 초대했습니다.`, 'sys');
-    chatPush(t, 'chief', `오늘 안건은 "${t.request.split('\n')[0].slice(0, 120)}"입니다. ${names.join(', ')} 순서로 의견 주세요.`);
-    t.turnQ = ids.slice();
-    await saveTask(t);
-  }
   if (!t.turnQ) t.turnQ = t.steps.filter(x => !x.done).map(x => x.staff);
   const ids = t.steps.map(x => who(x.staff).id), arriving = ['chief', ...ids].some(id => chars[id].loc !== 'meet');
   seatMeeting(t); setView(0); meetingOn = true; floorDots();
@@ -923,13 +954,13 @@ ${ids.map(id => `- ${id} | ${byId[id].role}`).join('\n')}
 지금 회의 중입니다. 내 담당 분야의 관점에서 말합니다.
 [회의 안건]
 ${t.request}
-[지금까지의 대화]
-${chatLog(t, 7000)}
+${t.direction ? '[대표님 지시: 반드시 그대로 따릅니다]\n' + t.direction + '\n' : ''}[지금까지의 대화]
+${chatLog(t, 7000) || '(아직 없음)'}
 [말하는 규칙]
-${reply ? '- 대표님이 마지막에 하신 말씀에 먼저 직접 답합니다. 3문장 이내로 씁니다.' : '- 5문장 이내로 씁니다. 내 분야에서 할 수 있는 구체적인 제안 1~2개와 걱정되는 점 1개를 말합니다.'}
-- 메신저로 말하듯이 씁니다. 제목과 목록 기호는 쓰지 않습니다.
-- 앞사람과 같은 말을 되풀이하지 않습니다. 생각이 다르면 이유와 함께 다르다고 말합니다.
-- "대표님께 여쭐 것"은 따로 적지 않습니다. 꼭 필요하면 말 속에 질문 하나로 넣습니다.`, ({ text }) => liveText(text));
+- 5문장 이내로, 메신저로 말하듯이 씁니다. 제목과 목록 기호는 쓰지 않습니다.
+- 내 분야에서 낼 수 있는 구체적인 아이디어나 제안을 1~2개 말하고, 내가 추천하는 안을 분명히 밝힙니다.
+${reply ? '- 대표님이 마지막에 하신 말씀을 그대로 반영해서 말합니다. 대표님이 물으셨으면 먼저 답합니다.\n' : ''}- 대표님께 질문하지 않습니다. 질문으로 끝내지 않습니다. 정해지지 않은 것은 합리적으로 가정하고, 그렇게 가정했다고 한마디만 붙입니다. "이렇게 가정했습니다" 목록은 따로 쓰지 않습니다.
+- 앞사람과 같은 말을 되풀이하지 않습니다. 생각이 다르면 이유와 함께 다르다고 말합니다.`, ({ text }) => liveText(text));
         txt = r.text.trim();
       } finally { liveEnd(); }
       chatPush(t, s.id, txt);
@@ -968,11 +999,13 @@ async function stageMinutes(t) {
 ${t.request}
 [발언]
 ${said}
-${t.memo ? '[대표님이 지난 회의록을 반려하며 남긴 메모]\n' + t.memo + '\n메모를 반영해 다시 씁니다.\n' : ''}[회의록 구성]
+${t.direction ? '[대표님 지시: 반드시 그대로 따릅니다]\n' + t.direction + '\n' : ''}${t.memo ? '[대표님이 마지막에 남긴 메모]\n' + t.memo + '\n' : ''}[회의록 구성]
 # 회의 제목
-## 결론 (2~3문장)
-## 대표님이 정해 주실 것 (목록. 없으면 "없음")
-## 나온 의견 (참석자별 한 줄)
+## 결론 (2~3문장. 회의에서 모인 큰 방향)
+## 방향과 아이디어 (3~6개. 항목마다 무엇을 하자는 것인지 한 문장과 낸 사람)
+## 비서실장 추천 (의견이 갈린 것은 하나를 골라 추천하고 이유를 씁니다)
+- 대표님께 묻는 항목은 만들지 않습니다. 대표님 결정 없이는 진행할 수 없는 것이 있을 때만 맨 끝에 "## 결정 필요"로 최대 2개를 적고, 각각 추천안을 붙입니다.
+- "이렇게 가정했습니다"는 3줄 이내로 씁니다.
 
 출력 형식: 회의록 본문을 먼저 씁니다. 그다음 줄에 ===할 일=== 이라고 쓰고, 회의에서 나온 다음 할 일을 한 줄에 하나씩 "직원id | 할 일 한 문장" 모양으로 최대 5개 적습니다. 직원id는 아래 참석자 id만 씁니다. 할 일은 그 직원이 글로 만들어 올 수 있는 결과물로 적습니다.
 [참석자 id]
@@ -1005,11 +1038,12 @@ async function runTask(id) {
   const t = clone(cur); t.error = ''; t.paused = false; t.steps = t.steps || [];
   state.running = id; ctl = new AbortController(); refreshStatus(); render();
   try {
+    if (t.status === 'queued' || t.status === 'replan' || (t.status === 'meeting' && !t.steps.length)) await stagePlan(t);
     if (t.kind === 'meeting') {
-      if (t.status === 'queued' || t.status === 'meeting') await stageDiscuss(t);
+      if (t.status === 'meeting') await stageDiscuss(t);
       if (t.status === 'review') await stageMinutes(t);
     } else {
-      if (t.status === 'queued' || t.status === 'meeting') await stageMeeting(t);
+      if (t.status === 'meeting') await stageMeeting(t);
       if (t.status === 'working' || t.status === 'rework') await stageWork(t);
       if (t.status === 'review') await stageReview(t);
     }
@@ -1040,19 +1074,19 @@ async function decide(id, ok) {
   if (!ok && !memo) { const e = $('#memoErr'); if (e) e.hidden = false; if (memoEl) memoEl.focus(); return; }
   const t = clone(cur); t.history = t.history || []; t.steps = t.steps || [];
   t.history.push({ at: Date.now(), kind: ok ? 'approve' : 'reject', memo, round: t.round || 1 });
-  if (ok && !memo) { t.status = 'done'; t.doneAt = Date.now(); }
-  else if (ok) { t.status = 'finalizing'; t.finalMemo = memo; }
-  else if (t.kind === 'meeting') { t.status = 'review'; t.round = (t.round || 1) + 1; t.memo = memo; }
-  else {
-    t.status = 'rework'; t.round = (t.round || 1) + 1; t.memo = memo;
-    if (!t.steps.length) t.steps = [{ staff: 'cardnews', brief: '대표님 메모를 반영해 문서를 다시 작성', text: '', done: false }];
-    t.steps.forEach(s => { s.done = false; });
+  if (t.pending === 'roster') {
+    t.pending = null;
+    if (ok) { if (memo) t.direction = ((t.direction || '') + '\n' + memo).trim(); t.status = t.afterOk || 'meeting'; }
+    else { t.status = 'replan'; t.round = (t.round || 1) + 1; t.memo = memo; }
   }
+  else if (ok && !memo) { t.status = 'done'; t.doneAt = Date.now(); }
+  else if (ok) { t.status = 'finalizing'; t.finalMemo = memo; }
+  else { t.status = 'replan'; t.round = (t.round || 1) + 1; t.memo = memo; }
   if (memoEl) memoEl.value = '';
   await saveTask(t);
   const team = t.steps.map(x => who(x.staff).id);
   if (t.status === 'done') { hop(team.concat('chief', 'qa')); say('chief', '승인 감사합니다!', 2600); state.sel = id; }
-  else if (!ok) say(t.kind === 'meeting' ? 'chief' : (team[0] || 'chief'), t.kind === 'meeting' ? '회의록 다시 쓸게요' : '다시 해볼게요', 2200);
+  else if (!ok) say('chief', '메모대로 다시 하겠습니다', 2400);
   refreshStatus(); render();
   if (t.status !== 'done') enqueue(id);
 }
@@ -1111,7 +1145,7 @@ async function copyText(text, btn) {
   try { await navigator.clipboard.writeText(text); btn.textContent = '복사했어요'; }
   catch (e) { const ta = h('textarea', { readonly: true, 'aria-label': '복사할 문서' }); ta.value = text; btn.after(ta); ta.focus(); ta.select(); btn.textContent = '아래 글을 직접 복사해 주세요'; }
 }
-function pill(t) { const run = state.running === t.id; let [label, cls] = STATUS[t.status] || ['?', 'queued']; if (t.kind === 'meeting' && t.status === 'review') label = '회의록 정리'; if (RUN.includes(t.status) && !run && t.status !== 'queued') { label = '멈춤'; cls = 'stop'; } return h('span', { class: 'pill ' + cls, text: label }); }
+function pill(t) { const run = state.running === t.id; let [label, cls] = STATUS[t.status] || ['?', 'queued']; if (t.kind === 'meeting' && t.status === 'review') label = '회의록 정리'; if (t.status === 'approval' && t.pending === 'roster') label = t.kind === 'meeting' ? '참석자 결재' : '담당 결재'; if (RUN.includes(t.status) && !run && t.status !== 'queued') { label = '멈춤'; cls = 'stop'; } return h('span', { class: 'pill ' + cls, text: label }); }
 function itemCard(t) {
   return h('button', { class: 'item', type: 'button', onclick: () => { state.sel = t.id; render(); } },
     h('span', { class: 't' }, h('strong', { text: t.title || '제목 없는 업무' }), pill(t)),
@@ -1156,9 +1190,12 @@ function viewStaff() {
   const saved = h('span', { class: 'note', id: 'profileSaved', text: '' });
   out.push(h('div', { class: 'sec' }, h('h3', { text: 'COMPANY BRIEF' }), h('p', { class: 'note', text: '직원 39명이 일할 때마다 읽는 회사 소개입니다. 이름 쓰는 규칙, 말투, 아직 정하지 않은 것을 여기서 고치면 모든 직원에게 바로 적용됩니다.' }), name, ta,
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: async () => {
-      state.profile = { company: name.value.trim(), text: ta.value.trim() };
+      state.profile = { company: name.value.trim(), text: ta.value.trim(), memos: state.profile.memos || [] };
       if (db) { try { await db.doc('office/profile').set(state.profile); saved.textContent = '저장했어요'; } catch (e) { saved.textContent = '저장하지 못했어요'; } } else saved.textContent = '이 화면에서만 적용돼요';
     } }, '회사 소개 저장'), saved)));
+  const memos = state.profile.memos || [];
+  out.push(h('div', { class: 'sec' }, h('h3', { text: 'STANDING ORDERS' }), h('p', { class: 'note', text: '대표님이 요청이나 반려 메모에서 말한 것 가운데 계속 적용할 내용을 비서실장이 적어 둔 것입니다. 모든 직원이 일할 때마다 읽습니다.' }),
+    memos.length ? h('ul', { class: 'acts' }, memos.map((m, i) => h('li', null, h('span', { class: 'todo', text: m }), h('button', { class: 'btn ghost', type: 'button', onclick: async () => { state.profile = Object.assign({}, state.profile, { memos: memos.filter((x, j) => j !== i) }); if (db) { try { await db.doc('office/profile').set(state.profile); } catch (e) {} } render(); } }, '지우기')))) : h('p', { class: 'note', text: '아직 적어 둔 지시가 없어요.' })));
   return out;
 }
 const avatars = {};
@@ -1197,10 +1234,10 @@ function viewDetail(t) {
     h('div', { class: 'meta' }, pill(t), h('span', { text: fmt(t.createdAt) + ' 접수' }), (t.round || 1) > 1 ? h('span', { text: `${t.round}차` }) : null, t.source ? h('span', { text: t.source }) : null)));
   if (t.status === 'approval') {
     const ta = h('textarea', { id: 'memo', rows: 2, 'aria-label': '결재 메모', placeholder: '메모(반려할 때는 꼭 적어 주세요). 예) 3번은 빼고, 말투를 더 쉽게' });
-    out.push(h('div', { class: 'decide' }, h('h3', { text: `결재 · ${t.title || ''}` }), ta,
+    out.push(h('div', { class: 'decide' }, h('h3', { text: `${t.pending === 'roster' ? (t.kind === 'meeting' ? '참석자 결재' : '담당 결재') : '결재'} · ${t.title || ''}` }), t.pending === 'roster' ? md(t.rosterDoc || '') : null, ta,
       h('p', { class: 'err', id: 'memoErr', hidden: true, text: '반려하려면 어디를 고칠지 메모를 적어 주세요.' }),
       h('div', { class: 'actions' }, h('button', { class: 'btn ok', type: 'button', onclick: () => decide(t.id, true) }, '예 (승인)'), h('button', { class: 'btn no', type: 'button', onclick: () => decide(t.id, false) }, '아니오 (반려)'),
-        h('span', { class: 'note', text: '메모와 함께 승인하면 메모를 반영해 보관합니다.' }))));
+        h('span', { class: 'note', text: t.pending === 'roster' ? '반려하면 메모대로 사람을 다시 정합니다.' : '반려하면 비서실장이 메모를 읽고 그대로 다시 실행합니다. 메모와 함께 승인하면 메모를 반영해 보관합니다.' }))));
   }
   if (t.error) out.push(h('p', { class: 'err', text: t.error }));
   if (RUN.includes(t.status)) {
@@ -1306,7 +1343,7 @@ async function connect() {
     state.loaded = true; render(); if (!state.running) refreshStatus();
   }, () => { clearTimeout(slow); state.loaded = true; state.dbNote = '저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.'; render(); });
   db.doc('office/skills').onSnapshot(s => { const v = s.exists && s.data(), o = {}; if (v) for (const k in v) if (byId[k] && typeof v[k] === 'string') o[k] = v[k].slice(0, 3000); state.skills = o; if (state.tab === 'staff' && !state.sel) render(); }, () => {});
-  db.doc('office/profile').onSnapshot(s => { const v = s.exists && s.data(); if (v) { state.profile = { company: String(v.company || ''), text: String(v.text || '') }; if (state.tab === 'staff' && !state.sel && document.activeElement && !['profileText', 'profileName'].includes(document.activeElement.id)) { const a = $('#profileText'), b = $('#profileName'); if (a) a.value = state.profile.text; if (b) b.value = state.profile.company; } } }, () => {});
+  db.doc('office/profile').onSnapshot(s => { const v = s.exists && s.data(); if (v) { state.profile = { company: String(v.company || ''), text: String(v.text || ''), memos: (Array.isArray(v.memos) ? v.memos : []).filter(x => typeof x === 'string').slice(-30) }; if (state.tab === 'staff' && !state.sel && document.activeElement && !['profileText', 'profileName'].includes(document.activeElement.id)) { const a = $('#profileText'), b = $('#profileName'); if (a) a.value = state.profile.text; if (b) b.value = state.profile.company; } } }, () => {});
 }
 initOffice(); initUI(); render(); refreshStatus(); connect();
 window.__office = { state, go, say, setWorking, setView, setMode, chars, STAFF };
