@@ -764,7 +764,7 @@ ${forced.length ? forced.join('\n') + '\n' : ''}- kind: 대표님이 회의, 의
 - join: 대표님이 회의에 직접 들어오겠다고 했으면 true, 아니면 false.
 - confirm: 대표님이 시작하기 전에 참석자나 담당을 먼저 결재받으라고 했으면 true. 그 뒤 메모에서 그만 묻고 시작하라고 했으면 false. 말이 없으면 false.
 - direction: 이번에 직원들이 반드시 따라야 할 대표님 지시를 빠짐없이 2~5문장으로 정리합니다. 메모가 여러 개면 모두 합쳐서 씁니다.
-- facts: 대표님 말씀 가운데 이번 일뿐 아니라 앞으로 모든 일에 계속 적용할 사실이나 원칙을 짧은 문장으로 넣습니다(예: 주력 대상, 발행 횟수, 더 이상 하지 않는 활동). 없으면 빈 배열.
+- facts: 대표님 말씀 가운데 이번 일뿐 아니라 앞으로 모든 일에 계속 적용할 새 사실이나 원칙을 짧은 문장으로 넣습니다(예: 주력 대상, 발행 횟수, 더 이상 하지 않는 활동). 회사 소개나 [대표님이 전에 지시한 것]에 이미 있는 내용은 표현이 달라도 넣지 않습니다. 없으면 빈 배열.
 아래 모양의 JSON만 답하세요. id는 명단의 id를 그대로 씁니다.
 {"kind":"meeting","title":"제목(18자 이내)","direction":"","attendees":["brand","program","profile"],"why":{"brand":"고른 이유"},"redo":"discuss","join":false,"confirm":false,"steps":[{"staff":"cardnews","brief":""}],"summary":"task일 때 누가 무엇을 맡는지 2문장","talk":[{"staff":"cardnews","line":"짧은 한마디(18자 이내)"}],"facts":[]}`, { signal: ctl.signal, cache: false });
   } finally { setWorking('chief', false); hush('chief'); }
