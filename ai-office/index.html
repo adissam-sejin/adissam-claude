@@ -544,7 +544,7 @@ function setNotice(n) {
 function setCaption(text, mode) { $('#captionText').textContent = text; $('#caption').className = 'caption' + (mode ? ' ' + mode : ''); }
 
 /* ───────── 그리기 루프 ───────── */
-let last = 0, bgHour = -1, idleAt = 18000;
+let last = 0, bgHour = -1, idleAt = 4000;
 function frame(t) {
   requestAnimationFrame(frame);
   if (document.hidden) { last = t; return; }
@@ -559,9 +559,9 @@ function frame(t) {
   for (const it of list) it.p ? it.p.draw(ctx, t) : drawChar(ctx, it.ch, t);
   for (const id in bubbles) placeBubble(id);
   if (!reduce && !state.running && t > idleAt) {
-    idleAt = t + 20000 + Math.random() * 18000;
+    idleAt = t + 7000 + Math.random() * 7000;
     const here = STAFF.filter(s => s.floor === view), free = here.filter(s => chars[s.id].loc === 'desk' && !chars[s.id].route.length);
-    if (free.length === here.length) { const s = free[Math.random() * free.length | 0]; go(s.id, 'idle'); setTimeout(() => { if (!state.running) go(s.id, 'desk'); }, 9000); }
+    if (free.length && here.length - free.length < 2) { const s = free[Math.random() * free.length | 0]; go(s.id, 'idle'); setTimeout(() => { if (!state.running) go(s.id, 'desk'); }, 9000); }
   }
 }
 function initOffice() {
