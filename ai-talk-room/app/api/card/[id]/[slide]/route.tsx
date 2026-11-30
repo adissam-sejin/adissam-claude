@@ -21,9 +21,9 @@ async function loadFont(text: string, weight: number): Promise<ArrayBuffer | nul
 /** 인스타 카드뉴스 이미지 (1080x1350, JPEG — 인스타 API는 JPEG만 받음) */
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string; slide: string }> }) {
   const { id, slide } = await ctx.params;
-  const post = await store().getPost(id);
+  const { post, brand_name } = await store().cardData(id);
   if (!post) return new Response("not found", { status: 404 });
-  const settings = await store().getSettings();
+  const settings = { brand_name };
   const slides = post.slides.length ? post.slides : [{ heading: post.title, body: "" }];
   const idx = Math.max(0, Math.min(parseInt(slide, 10) || 0, slides.length - 1));
   const s = slides[idx];

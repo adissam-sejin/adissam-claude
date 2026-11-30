@@ -1,3 +1,4 @@
+import { guard } from "@/lib/ctx";
 import { NextResponse } from "next/server";
 import { listModels, routeOf } from "@/lib/llm";
 import { PROVIDERS } from "@/lib/providers";
@@ -6,9 +7,11 @@ import { ProviderId } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 /** 이 회사에서 쓸 수 있는 모델 목록 (멤버 설정 드롭다운용) */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const p = new URL(req.url).searchParams.get("provider") as ProviderId;
   if (!PROVIDERS[p]) return NextResponse.json({ error: "unknown provider" }, { status: 400 });
   const models = await listModels(p);
   return NextResponse.json({ route: routeOf(p), models: models.slice(0, 200) });
 }
+
+export const GET = guard(handleGET);

@@ -30,6 +30,8 @@ export interface AppState {
   claude_default: string;
   work: boolean;
   bridge: { github: boolean; drive: boolean; issue_url: string; last_sync: string | null; last_error: string };
+  keys_set: Record<string, boolean>;
+  keys_from_env: Record<string, boolean>;
 }
 
 export default function App() {

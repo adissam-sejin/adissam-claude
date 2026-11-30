@@ -1,3 +1,4 @@
+import { guard } from "@/lib/ctx";
 import { NextResponse } from "next/server";
 import { store } from "@/lib/store";
 import { PROVIDERS } from "@/lib/providers";
@@ -6,7 +7,7 @@ import { Member, ProviderId, Role, RoomMode } from "@/lib/types";
 const MODES: RoomMode[] = ["free", "debate", "brainstorm", "work"];
 
 /** 멤버(초대된 AI)·역할·대화 설정 저장 */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const patch: Record<string, unknown> = {};
   if (Array.isArray(body.members)) {
@@ -39,3 +40,5 @@ export async function POST(req: Request) {
   await store().saveSettings(patch);
   return NextResponse.json({ ok: true });
 }
+
+export const POST = guard(handlePOST);

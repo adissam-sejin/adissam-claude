@@ -1,8 +1,9 @@
+import { guard } from "@/lib/ctx";
 import { NextResponse } from "next/server";
 import { newId, now, store } from "@/lib/store";
 import { PLATFORM_LABEL, Post } from "@/lib/types";
 
-export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+async function handlePOST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const body = await req.json().catch(() => ({}));
   const s = store();
@@ -50,3 +51,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!updated) return NextResponse.json({ error: "상태가 바뀌어서 처리하지 못했어요. 새로고침해 주세요." }, { status: 409 });
   return NextResponse.json({ post: updated });
 }
+
+export const POST = guard(handlePOST);

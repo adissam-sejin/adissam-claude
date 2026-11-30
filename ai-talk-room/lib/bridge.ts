@@ -2,6 +2,7 @@ import { speakerName } from "./agents";
 import { membersOf } from "./providers";
 import { newId, now, store } from "./store";
 import { BridgeState, Member, Message, Settings } from "./types";
+import { secret } from "./keys";
 
 /**
  * 공유 게시판 브릿지
@@ -13,7 +14,7 @@ import { BridgeState, Member, Message, Settings } from "./types";
 const MARK = "<!-- akr:";
 
 export function githubConfigured() {
-  return !!(process.env.GITHUB_TOKEN && process.env.GITHUB_REPO);
+  return !!(secret("GITHUB_TOKEN") && secret("GITHUB_REPO"));
 }
 export function driveConfigured() {
   return !!process.env.DRIVE_BRIDGE_URL;
@@ -21,7 +22,7 @@ export function driveConfigured() {
 
 export function githubIssueUrl(b?: BridgeState) {
   const n = Number(process.env.GITHUB_ISSUE) || b?.github_issue;
-  return githubConfigured() && n ? `https://github.com/${process.env.GITHUB_REPO}/issues/${n}` : "";
+  return githubConfigured() && n ? `https://github.com/${secret("GITHUB_REPO")}/issues/${n}` : "";
 }
 
 const shouldPush = (m: Message) => m.kind !== "continue" && m.kind !== "stop" && !!m.text.trim();
@@ -68,10 +69,10 @@ async function importMessage(sender: string, text: string, source: "github" | "d
 
 // ───────────── GitHub ─────────────
 async function gh(path: string, init: RequestInit = {}) {
-  const r = await fetch(`${process.env.GITHUB_API_URL || "https://api.github.com"}/repos/${process.env.GITHUB_REPO}${path}`, {
+  const r = await fetch(`${process.env.GITHUB_API_URL || "https://api.github.com"}/repos/${secret("GITHUB_REPO")}${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+      Authorization: `Bearer ${secret("GITHUB_TOKEN")}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
       "Content-Type": "application/json",

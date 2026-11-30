@@ -1,9 +1,10 @@
+import { guard } from "@/lib/ctx";
 import { NextResponse } from "next/server";
 import { store } from "@/lib/store";
 
 const KEYS = ["brand_name", "brand_desc", "target", "tone", "banned_words"] as const;
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const patch: Record<string, string> = {};
   for (const k of KEYS) if (typeof body[k] === "string") patch[k] = body[k].slice(0, 2000);
@@ -11,3 +12,5 @@ export async function POST(req: Request) {
   await store().saveSettings(patch);
   return NextResponse.json({ ok: true });
 }
+
+export const POST = guard(handlePOST);

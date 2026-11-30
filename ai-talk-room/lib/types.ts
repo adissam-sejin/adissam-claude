@@ -99,6 +99,8 @@ export interface Settings {
   roles?: Partial<Record<Role, string>>;
   max_turns?: number;
   bridge?: BridgeState;
+  /** 앱 화면에서 저장한 API 키들 (화면에는 절대 다시 내려보내지 않음) */
+  api_keys?: Record<string, string>;
   room_mode?: RoomMode;
   kakao_access_token?: string;
   kakao_refresh_token?: string;

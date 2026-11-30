@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { promises as fs } from "fs";
 import path from "path";
 import { DEFAULT_SETTINGS, Message, Post, PostStatus, Settings } from "./types";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config";
 
 /**
  * 저장소: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY 가 있으면 Supabase(Postgres),
@@ -23,6 +24,22 @@ export interface Store {
   /** 여러 기기가 동시에 같은 AI 차례를 실행하지 않도록 잠금 */
   claimLock(name: string, ms: number): Promise<boolean>;
   releaseLock(name: string): Promise<void>;
+  /** 인스타 카드 이미지용 공개 정보 (로그인 없이) */
+  cardData(id: string): Promise<{ post: Post | null; brand_name: string }>;
+  /** 입장 비밀번호 토큰 확인 (DB에 비밀번호를 두는 방식일 때) */
+  checkToken?(token: string): Promise<boolean>;
+}
+
+export class UnauthorizedError extends Error {
+  constructor() {
+    super("unauthorized");
+  }
+}
+
+/** 요청마다 쿠키의 입장 토큰을 넣어 둔다 (lib/ctx.ts) */
+let authToken = "";
+export function setAuthToken(t: string) {
+  authToken = t;
 }
 
 export function newId() {
@@ -104,6 +121,67 @@ class SupabaseStore implements Store {
   async releaseLock(name: string) {
     await this.db.from(T.locks).update({ until: new Date(0).toISOString() }).eq("name", name);
   }
+  async cardData(id: string) {
+    return { post: await this.getPost(id), brand_name: (await this.getSettings()).brand_name };
+  }
+}
+
+// ───────────────────────── Supabase (공개 키 + DB 함수, 기본 배포 방식) ─────────────────────────
+class RpcStore implements Store {
+  kind = "supabase" as const;
+  constructor(private db: SupabaseClient) {}
+
+  private async call<R>(op: string, args: Record<string, unknown> = {}, token = authToken): Promise<R> {
+    const { data, error } = await this.db.rpc("akr_api", { p_token: token, p_op: op, p_args: args });
+    if (error) {
+      if (/unauthorized/.test(error.message)) throw new UnauthorizedError();
+      throw new Error("DB 오류: " + error.message);
+    }
+    return data as R;
+  }
+  async checkToken(token: string) {
+    return !!(await this.call<{ ok: boolean }>("login", {}, token))?.ok;
+  }
+  listPosts() {
+    return this.call<Post[]>("list_posts");
+  }
+  getPost(id: string) {
+    return this.call<Post | null>("get_post", { id });
+  }
+  createPost(p: Post) {
+    return this.call<Post>("create_post", { row: p });
+  }
+  updatePost(id: string, patch: Partial<Post>, expect?: PostStatus | PostStatus[]) {
+    return this.call<Post | null>("update_post", { id, patch, expect: expect ? (Array.isArray(expect) ? expect : [expect]) : null });
+  }
+  async deletePost(id: string) {
+    await this.call("delete_post", { id });
+  }
+  listMessages(limit = 300) {
+    return this.call<Message[]>("list_messages", { limit });
+  }
+  addMessage(m: Message) {
+    return this.call<Message>("add_message", { row: { source: null, role: null, ...m } });
+  }
+  updateMessage(id: string, patch: Partial<Message>, expectState?: Message["state"]) {
+    return this.call<Message | null>("update_message", { id, patch, has_expect: expectState !== undefined, expect_state: expectState ?? null });
+  }
+  async getSettings() {
+    return { ...DEFAULT_SETTINGS, ...((await this.call<Partial<Settings>>("get_settings")) ?? {}) };
+  }
+  async saveSettings(patch: Partial<Settings>) {
+    return { ...DEFAULT_SETTINGS, ...(await this.call<Partial<Settings>>("save_settings", { patch })) };
+  }
+  async claimLock(name: string, ms: number) {
+    return !!(await this.call<boolean>("claim_lock", { name, ms }));
+  }
+  async releaseLock(name: string) {
+    await this.call("release_lock", { name });
+  }
+  async cardData(id: string) {
+    const r = await this.call<{ post: Post | null; brand_name: string }>("card", { id }, "");
+    return { post: r?.post ?? null, brand_name: r?.brand_name || DEFAULT_SETTINGS.brand_name };
+  }
 }
 
 // ───────────────────────── Local JSON file ─────────────────────────
@@ -125,6 +203,9 @@ class FileStore implements Store {
   }
   async releaseLock(name: string) {
     this.locks.delete(name);
+  }
+  async cardData(id: string) {
+    return { post: await this.getPost(id), brand_name: (await this.getSettings()).brand_name };
   }
   constructor(private file: string) {}
 
@@ -213,10 +294,15 @@ export function store(): Store {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (url && key) {
+    // 비밀키를 넣은 경우: 서버가 표에 직접 접근
     cached = new SupabaseStore(createClient(url, key, { auth: { persistSession: false } }));
-  } else {
+  } else if (process.env.AKR_FILE_STORE === "1") {
+    // 내 컴퓨터에서 DB 없이 시험할 때
     const dir = process.env.VERCEL ? "/tmp/ai-talk-room" : path.join(process.cwd(), ".data");
     cached = new FileStore(path.join(dir, "db.json"));
+  } else {
+    // 기본: 공개 키 + DB 함수(입장 비밀번호 확인) — Vercel 설정 없이 동작
+    cached = new RpcStore(createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } }));
   }
   return cached;
 }

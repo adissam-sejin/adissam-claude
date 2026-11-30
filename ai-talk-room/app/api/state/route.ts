@@ -1,3 +1,5 @@
+import { guard } from "@/lib/ctx";
+import { EDITABLE_KEYS, setRuntimeKeys } from "@/lib/keys";
 import { NextResponse } from "next/server";
 import { store } from "@/lib/store";
 import { integrationStatus } from "@/lib/publish";
@@ -8,11 +10,12 @@ import { driveConfigured, githubConfigured, githubIssueUrl, syncBridges } from "
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function handleGET() {
   const s = store();
   await syncBridges().catch(() => undefined);
+  setRuntimeKeys((await s.getSettings()).api_keys);
   const [posts, messages, settings, work] = await Promise.all([s.listPosts(), s.listMessages(300), s.getSettings(), hasWork()]);
-  const { kakao_access_token, kakao_refresh_token, kakao_expires_at, ...publicSettings } = settings;
+  const { kakao_access_token, kakao_refresh_token, kakao_expires_at, api_keys, ...publicSettings } = settings;
   void kakao_access_token;
   void kakao_expires_at;
   return NextResponse.json({
@@ -32,6 +35,8 @@ export async function GET() {
     demo: isDemo(),
     claude_default: CLAUDE_DEFAULT,
     work,
+    keys_set: Object.fromEntries(EDITABLE_KEYS.map((k) => [k, !!process.env[k] || !!api_keys?.[k]])),
+    keys_from_env: Object.fromEntries(EDITABLE_KEYS.map((k) => [k, !!process.env[k]])),
     bridge: {
       github: githubConfigured(),
       drive: driveConfigured(),
@@ -41,3 +46,5 @@ export async function GET() {
     },
   });
 }
+
+export const GET = guard(handleGET);

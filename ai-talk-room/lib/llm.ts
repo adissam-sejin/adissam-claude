@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { PROVIDERS } from "./providers";
 import { Member, ProviderId } from "./types";
+import { secret } from "./keys";
 
 /** Claude 기본 모델 (멤버 설정에서 모델을 지정하면 그것을 사용) */
 export const CLAUDE_DEFAULT = process.env.CLAUDE_MODEL || "claude-opus-5-5";
@@ -11,13 +12,13 @@ type Route = "direct" | "openrouter";
 /** 이 회사 AI를 부를 수 있는지: 자체 키 → direct, 없으면 OpenRouter 키로 우회 */
 export function routeOf(p: ProviderId): Route | null {
   if (p === "external") return null; // 외부 AI는 공유 게시판으로만 참여
-  if (process.env[PROVIDERS[p].envKey]) return "direct";
+  if (secret(PROVIDERS[p].envKey)) return "direct";
   if (p === "anthropic") {
     return process.env.ANTHROPIC_AUTH_TOKEN ? "direct" : null; // Claude 는 공식 SDK로만 호출
   }
   if (p === "openrouter") return null;
   // 자체 키 없는 회사를 OpenRouter(유료)로 대신 부르는 건 OPENROUTER_FOR_ALL=1 일 때만 (실수로 요금 나가는 것 방지)
-  if (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_FOR_ALL === "1" && PROVIDERS[p].openrouterPrefix) return "openrouter";
+  if (secret("OPENROUTER_API_KEY") && process.env.OPENROUTER_FOR_ALL === "1" && PROVIDERS[p].openrouterPrefix) return "openrouter";
   return null;
 }
 
@@ -33,21 +34,23 @@ export function isDemo() {
 }
 
 // ───────────── 클라이언트 ─────────────
-let anthropic: Anthropic | null = null;
+let anthropic: { key: string; client: Anthropic } | null = null;
 function claude() {
-  if (!anthropic) anthropic = new Anthropic();
-  return anthropic;
+  const key = secret("ANTHROPIC_API_KEY") ?? "";
+  if (!anthropic || anthropic.key !== key) anthropic = { key, client: key ? new Anthropic({ apiKey: key }) : new Anthropic() };
+  return anthropic.client;
 }
 
 const compatClients = new Map<string, OpenAI>();
 function compat(p: ProviderId): OpenAI {
   const route = routeOf(p);
   const useOR = route === "openrouter" || p === "openrouter";
-  const key = useOR ? "openrouter" : p;
+  const apiKey = useOR ? secret("OPENROUTER_API_KEY") : secret(PROVIDERS[p].envKey);
+  const key = `${useOR ? "openrouter" : p}:${apiKey}`;
   let c = compatClients.get(key);
   if (!c) {
     c = new OpenAI({
-      apiKey: useOR ? process.env.OPENROUTER_API_KEY : process.env[PROVIDERS[p].envKey],
+      apiKey,
       // XXX_BASE_URL 환경변수로 주소를 바꿀 수 있음 (프록시·호환 서버용)
       baseURL: useOR
         ? process.env.OPENROUTER_BASE_URL || PROVIDERS.openrouter.baseURL

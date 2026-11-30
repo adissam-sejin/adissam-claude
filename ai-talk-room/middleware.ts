@@ -4,7 +4,7 @@ import { AUTH_COOKIE, passwordToken } from "./lib/auth";
 // APP_PASSWORD 가 설정돼 있으면 로그인한 사람만 접근 (API 키 비용 보호)
 export async function middleware(req: NextRequest) {
   const pw = process.env.APP_PASSWORD;
-  if (!pw) return NextResponse.next();
+  if (!pw && process.env.AKR_FILE_STORE === "1") return NextResponse.next(); // 로컬 시험용
   const { pathname } = req.nextUrl;
   if (
     pathname === "/login" ||
@@ -13,7 +13,9 @@ export async function middleware(req: NextRequest) {
     pathname === "/api/kakao/callback"
   )
     return NextResponse.next();
-  const ok = req.cookies.get(AUTH_COOKIE)?.value === (await passwordToken(pw));
+  const cookie = req.cookies.get(AUTH_COOKIE)?.value;
+  // 환경변수 비밀번호면 여기서 확인, DB 비밀번호면 쿠키 유무만 보고 실제 확인은 DB 함수가 한다
+  const ok = pw ? cookie === (await passwordToken(pw)) : !!cookie;
   if (ok) return NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "로그인이 필요해요" }, { status: 401 });
   const url = req.nextUrl.clone();

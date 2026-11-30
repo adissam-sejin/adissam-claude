@@ -1,8 +1,9 @@
+import { guard } from "@/lib/ctx";
 import { NextResponse } from "next/server";
 import { newId, now, store } from "@/lib/store";
 import { Message } from "@/lib/types";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const { text, mode } = await req.json();
   const t = String(text || "").trim().slice(0, 4000);
   if (!t) return NextResponse.json({ error: "빈 메시지" }, { status: 400 });
@@ -20,3 +21,5 @@ export async function POST(req: Request) {
   await store().addMessage(m);
   return NextResponse.json({ message: m });
 }
+
+export const POST = guard(handlePOST);

@@ -268,3 +268,12 @@ a { color: inherit; }
 .bubble.yellow .src-tag { margin: 0 6px 0 0; }
 .bridge-box { background: var(--card); border-radius: 12px; padding: 10px 12px; margin: 6px 0 4px; }
 .err-text { color: #c92a2a; }
+.key-row { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.key-head { display: flex; align-items: center; gap: 6px; font-size: 14px; flex-wrap: wrap; }
+.key-state { font-size: 12px; color: var(--sub); font-weight: 700; }
+.key-state.on { color: #087f5b; }
+.key-link { margin-left: auto; font-size: 12.5px; color: #1c7ed6; font-weight: 700; text-decoration: none; }
+.key-input { display: flex; gap: 6px; margin-top: 8px; }
+.key-input input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 14px; }
+.key-input button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 13px; }
+.key-input button:disabled { opacity: .4; }

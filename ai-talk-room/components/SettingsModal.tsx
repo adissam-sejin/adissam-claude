@@ -70,6 +70,8 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
           {field("tone", "말투 / 톤")}
           {field("banned_words", "금지어 / 주의사항", true, "예: 최고, 1등, 무조건 (과장 표현)")}
 
+          <KeysSection state={state} toast={toast} onSaved={onSaved} />
+
           <h3 className="sec">🤖 AI 연결</h3>
           {PROVIDER_ORDER.map((p) => (
             <Row
@@ -180,6 +182,65 @@ function BridgeSection({ state, toast }: { state: AppState; toast: (t: string) =
             {b.drive && <button onClick={() => copy(driveText)}>📋 드라이브용 지시문 복사</button>}
           </div>
         </div>
+      )}
+    </>
+  );
+}
+
+const KEY_ROWS: { key: string; label: string; free?: boolean; url: string }[] = [
+  { key: "ANTHROPIC_API_KEY", label: "Claude", url: "https://console.anthropic.com/settings/keys" },
+  { key: "GEMINI_API_KEY", label: "Gemini", free: true, url: "https://aistudio.google.com/apikey" },
+  { key: "GROQ_API_KEY", label: "Groq (GPT-OSS·Qwen)", free: true, url: "https://console.groq.com/keys" },
+  { key: "OPENROUTER_API_KEY", label: "OpenRouter (Gemma·Nemotron)", free: true, url: "https://openrouter.ai/keys" },
+  { key: "OPENAI_API_KEY", label: "ChatGPT", url: "https://platform.openai.com/api-keys" },
+  { key: "XAI_API_KEY", label: "Grok", url: "https://console.x.ai/" },
+  { key: "DEEPSEEK_API_KEY", label: "DeepSeek", url: "https://platform.deepseek.com/api_keys" },
+  { key: "PERPLEXITY_API_KEY", label: "Perplexity", url: "https://www.perplexity.ai/settings/api" },
+];
+
+function KeysSection({ state, toast, onSaved }: { state: AppState; toast: (t: string) => void; onSaved: () => void }) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [more, setMore] = useState(false);
+  async function save(key: string, value: string) {
+    const r = await fetch("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: value }) });
+    if (!r.ok) return toast("저장 실패");
+    setVals({ ...vals, [key]: "" });
+    toast(value ? "키를 저장했어요 🔑" : "키를 지웠어요");
+    onSaved();
+  }
+  const rows = more ? KEY_ROWS : KEY_ROWS.slice(0, 4);
+  return (
+    <>
+      <h3 className="sec">🔑 AI 키 넣기</h3>
+      <p className="hint" style={{ marginTop: 0 }}>각 사이트에서 키를 만들어 붙여넣고 저장하세요. 저장된 키는 다시 보이지 않아요.</p>
+      {rows.map((r) => {
+        const set = state.keys_set?.[r.key];
+        const env = state.keys_from_env?.[r.key];
+        return (
+          <div key={r.key} className="key-row">
+            <div className="key-head">
+              <b>{r.label}</b> {r.free && <span className="free-tag inline">무료</span>}
+              <span className={`key-state ${set ? "on" : ""}`}>{set ? "✓ 저장됨" : "미입력"}</span>
+              <a href={r.url} target="_blank" rel="noreferrer" className="key-link">
+                키 받기 ↗
+              </a>
+            </div>
+            {!env && (
+              <div className="key-input">
+                <input type="password" autoComplete="off" placeholder={set ? "새 키로 바꾸려면 입력" : "여기에 붙여넣기"} value={vals[r.key] ?? ""} onChange={(e) => setVals({ ...vals, [r.key]: e.target.value })} />
+                <button disabled={!vals[r.key]} onClick={() => save(r.key, vals[r.key] ?? "")}>
+                  저장
+                </button>
+                {set && <button onClick={() => confirm("이 키를 지울까요?") && save(r.key, "")}>지우기</button>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {!more && (
+        <button className="add-btn" style={{ padding: 10, fontSize: 13 }} onClick={() => setMore(true)}>
+          유료 AI 키 더보기 (ChatGPT·Grok·DeepSeek·Perplexity)
+        </button>
       )}
     </>
   );
