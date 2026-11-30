@@ -1,5 +1,6 @@
 <title>아디쌤 AI 오피스</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Silkscreen&display=swap">
 <style>
 /* 배치: 왼쪽은 3층 사옥 무대(층 버튼으로 이동)와 대표 채팅, 오른쪽은 결재함·업무·직원 서류철. 좁은 화면에서는 위아래로 쌓인다. */
@@ -197,6 +198,7 @@ details.step summary .brief{flex:1 1 180px;font-size:13px;color:var(--muted);min
     <div class="hud">
       <span class="chip" id="chip"><i></i><span id="chipText">직원 39명 출근</span></span>
       <span class="clock" id="clock"></span>
+      <button class="btn ghost" id="installBtn" type="button" hidden>컴퓨터 앱으로 설치</button>
     </div>
   </header>
 
@@ -1303,6 +1305,7 @@ function render() {
   setNotice(nAppr);
 }
 function refreshStatus() {
+  dockBadge();
   const nAppr = sorted().filter(t => t.status === 'approval').length, chip = $('#chip');
   $('#send').disabled = state.sampleOk === false;
   if (state.running) { chip.className = 'chip busy'; $('#chipText').textContent = '업무 진행 중'; return; }
@@ -1345,7 +1348,38 @@ async function connect() {
   db.doc('office/skills').onSnapshot(s => { const v = s.exists && s.data(), o = {}; if (v) for (const k in v) if (byId[k] && typeof v[k] === 'string') o[k] = v[k].slice(0, 3000); state.skills = o; if (state.tab === 'staff' && !state.sel) render(); }, () => {});
   db.doc('office/profile').onSnapshot(s => { const v = s.exists && s.data(); if (v) { state.profile = { company: String(v.company || ''), text: String(v.text || ''), memos: (Array.isArray(v.memos) ? v.memos : []).filter(x => typeof x === 'string').slice(-30) }; if (state.tab === 'staff' && !state.sel && document.activeElement && !['profileText', 'profileName'].includes(document.activeElement.id)) { const a = $('#profileText'), b = $('#profileName'); if (a) a.value = state.profile.text; if (b) b.value = state.profile.company; } } }, () => {});
 }
-initOffice(); initUI(); render(); refreshStatus(); connect();
+function drawAppIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const rr = (x, y, w, hh, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.save(); rr(16, 16, 224, 224, 50); g.clip();
+  g.fillStyle = '#2B2A2A'; g.fillRect(16, 16, 224, 224);
+  g.fillStyle = '#ece1c8'; g.fillRect(16, 16, 224, 92); g.fillStyle = '#cdbd9c'; g.fillRect(16, 104, 224, 6);
+  [[40, 36], [148, 36]].forEach(([x, y]) => { g.fillStyle = '#6b5443'; g.fillRect(x, y, 68, 46); g.fillStyle = '#86c9ee'; g.fillRect(x + 4, y + 4, 60, 38); g.fillStyle = '#bfe4f6'; g.fillRect(x + 4, y + 23, 60, 19); g.fillStyle = '#6b5443'; g.fillRect(x + 32, y, 4, 46); });
+  g.fillStyle = '#b97a43'; g.fillRect(16, 110, 224, 130); g.fillStyle = '#a66b37'; for (let y = 126; y < 240; y += 16) g.fillRect(16, y, 224, 2);
+  g.drawImage(spriteSet(byId.chief.look).f[0], 56, 58, 144, 216);
+  g.fillStyle = '#2b1f1a'; g.fillRect(36, 196, 184, 44); g.fillStyle = '#a86a35'; g.fillRect(40, 200, 176, 40); g.fillStyle = '#d9a066'; g.fillRect(40, 200, 176, 14);
+  g.fillStyle = '#3a3f4a'; g.fillRect(104, 188, 48, 22); g.fillStyle = '#ffbf00'; g.fillRect(124, 196, 8, 6);
+  g.fillStyle = '#8C0001'; g.fillRect(192, 28, 32, 32); g.fillStyle = '#E1251A'; g.fillRect(200, 36, 16, 16);
+  g.restore();
+  return c.toDataURL('image/png');
+}
+let desk = null;
+async function initDesktop() {
+  const claude = window.claude; if (!claude || !claude.use) return;
+  desk = await claude.use('desktop').catch(() => null);
+  if (!desk) return;
+  if (desk.app && desk.app.dock) { desk.app.dock.setIcon(drawAppIcon()).catch(() => {}); dockBadge(); return; }
+  const btn = $('#installBtn'), st = await desk.install.state().catch(() => 'unavailable');
+  if (st !== 'available') return;
+  btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    const r = await desk.install.request().catch(() => 'failed');
+    if (r === 'installed') { btn.textContent = '설치했어요'; btn.disabled = true; }
+    else if (r === 'failed' || r === 'unavailable') btn.textContent = '설치하지 못했어요';
+  });
+}
+function dockBadge() { if (desk && desk.app && desk.app.dock) { const n = sorted().filter(t => t.status === 'approval' || t.status === 'talk').length; desk.app.dock.setBadge(n ? String(n) : '').catch(() => {}); } }
+initOffice(); initUI(); render(); refreshStatus(); connect(); initDesktop();
 window.__office = { state, go, say, setWorking, setView, setMode, chars, STAFF };
 })();
 </script>
