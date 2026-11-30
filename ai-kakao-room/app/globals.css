@@ -262,3 +262,5 @@ a { color: inherit; }
   .mode-select { font-size: 12px; padding: 5px 6px; }
   .members .member:nth-child(n+5):not(.add) { display: none; }
 }
+.free-tag { color: #087f5b !important; font-weight: 700; }
+.free-tag.inline { font-size: 11px; background: #e6fcf5; padding: 1px 6px; border-radius: 99px; margin-left: 4px; }

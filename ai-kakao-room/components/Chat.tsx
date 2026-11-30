@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef } from "react";
 import { ROOM_MODE_LABEL } from "@/lib/agents";
-import { PROVIDERS, ROLE_LABEL } from "@/lib/providers";
+import { badgeOf, PROVIDERS, ROLE_LABEL } from "@/lib/providers";
 import { Member, Message, PLATFORM_EMOJI, PLATFORM_LABEL, RoomMode, Sender } from "@/lib/types";
 import type { AppState } from "./App";
 
@@ -28,7 +28,7 @@ interface Props {
 const SUGGESTIONS: { text: string; mode: "chat" | "task" }[] = [
   { text: "다들 자기소개 한 번씩 해볼래? 어느 회사 AI인지, 뭘 잘하는지!", mode: "chat" },
   { text: "연말 매출 올릴 마케팅 아이디어 각자 하나씩 내고 서로 평가해줘", mode: "chat" },
-  { text: "@Perplexity 요즘 SNS 마케팅 트렌드 찾아봐 줘", mode: "chat" },
+  { text: "@Claude @Gemini 둘이 요즘 SNS 마케팅 트렌드 토론해 줘", mode: "chat" },
   { text: "연말 할인 이벤트 홍보글 네이버랑 인스타용으로 써줘", mode: "task" },
 ];
 
@@ -88,9 +88,10 @@ export function Avatar({ sender, members, size }: { sender: Sender; members: Mem
       </div>
     );
   const p = PROVIDERS[m.provider];
+  const b = badgeOf(m);
   return (
-    <div className="avatar ai" style={{ background: p.color, ...style }} title={`${m.name} · ${p.company}`}>
-      {p.short}
+    <div className="avatar ai" style={{ background: b.color, ...style }} title={`${m.name} · ${p.company}`}>
+      {b.short}
     </div>
   );
 }
@@ -145,8 +146,8 @@ export default function Chat(props: Props) {
         </select>
         <button className="members" onClick={onMembers} title="AI 초대 / 관리">
           {active.slice(0, 6).map((m) => (
-            <span key={m.id} className="member" style={{ background: PROVIDERS[m.provider].color }}>
-              {PROVIDERS[m.provider].short}
+            <span key={m.id} className="member" style={{ background: badgeOf(m).color }}>
+              {badgeOf(m).short}
             </span>
           ))}
           <span className="member add">＋</span>
@@ -170,7 +171,7 @@ export default function Chat(props: Props) {
           <div className="empty-chat">
             <div className="empty-emoji">👋</div>
             <p>
-              ChatGPT · Claude · Gemini · Grok · DeepSeek · Perplexity
+              {active.map((m) => m.name).join(" · ") || "AI"}
               <br />
               여러 회사 AI가 한 방에 모였어요. 말을 걸면 서로 이어받아 대화해요.
               <br />

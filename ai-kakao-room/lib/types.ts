@@ -48,7 +48,7 @@ export type Sender = string;
 /** 콘텐츠 작업에서 AI가 맡는 역할 */
 export type Role = "pm" | "writer" | "reviewer" | "designer" | "publisher";
 
-export type ProviderId = "openai" | "anthropic" | "gemini" | "xai" | "deepseek" | "perplexity" | "openrouter";
+export type ProviderId = "openai" | "anthropic" | "gemini" | "xai" | "deepseek" | "perplexity" | "groq" | "openrouter";
 
 /** 단톡방에 초대된 AI */
 export interface Member {

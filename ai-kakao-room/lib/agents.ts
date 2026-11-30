@@ -375,10 +375,17 @@ export const demo = {
         `방금 찾아보니 "${topic}" 관련 최신 자료가 꽤 있어요 🔎 (데모 모드라 실제 검색은 안 했어요) 실제 키를 연결하면 출처 링크까지 가져올게요.`,
         `${prevName} 말한 내용, 최신 자료 기준으로 보면 대체로 맞아요. 다만 수치는 출처 확인이 필요해요.`,
       ],
-      openrouter: [`새로 들어온 멤버예요 👋 "${topic}"에 대해 다른 시각을 하나 보태자면, 고객 입장에서 다시 보는 게 좋겠어요.`],
+      groq: [
+        `빠르게 정리해 볼게요 ⚡ "${topic}"이면 ① 타깃 ② 메시지 ③ 채널 순서로 체크리스트부터 만들죠.`,
+        `아이디어 3개 더 던질게요: 한정판, 리뷰 이벤트, 친구 초대 할인! ${prevName} 의견이랑 섞어도 좋겠어요.`,
+      ],
+      openrouter: [
+        `고객 입장에서 다시 보면, "${topic}"은 어렵게 말하면 안 읽혀요. 한 문장으로 쉽게 줄여보죠 🙂`,
+        `반대 의견 하나 낼게요. ${prevName} 안은 비용 대비 효과가 불확실해요. 작게 테스트부터 하죠.`,
+      ],
     };
     const pool = lines[me.provider] ?? lines.openrouter;
     const spoken = history.filter((m) => m.sender === me.id).length;
-    return "(데모) " + pool[spoken % pool.length];
+    return "(데모) " + pool[(spoken + Math.max(0, members.findIndex((x) => x.id === me.id))) % pool.length];
   },
 };

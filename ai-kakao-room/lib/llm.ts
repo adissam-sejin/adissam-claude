@@ -14,7 +14,9 @@ export function routeOf(p: ProviderId): Route | null {
   if (p === "anthropic") {
     return process.env.ANTHROPIC_AUTH_TOKEN ? "direct" : null; // Claude 는 공식 SDK로만 호출
   }
-  if (process.env.OPENROUTER_API_KEY && (PROVIDERS[p].openrouterPrefix || p === "openrouter")) return "openrouter";
+  if (p === "openrouter") return null;
+  // 자체 키 없는 회사를 OpenRouter(유료)로 대신 부르는 건 OPENROUTER_FOR_ALL=1 일 때만 (실수로 요금 나가는 것 방지)
+  if (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_FOR_ALL === "1" && PROVIDERS[p].openrouterPrefix) return "openrouter";
   return null;
 }
 
@@ -61,6 +63,8 @@ const EXCLUDE: Partial<Record<ProviderId, RegExp>> = {
   openai: /(mini|nano|audio|realtime|transcribe|tts|image|search|codex|instruct|oss|vision|preview|rosalind|embedding|moderation|-\d{4}-\d{2}-\d{2})/,
   gemini: /(lite|preview|exp|image|tts|live|embedding|aqa|gemma|learnlm|veo|imagen|native)/,
   xai: /(image|vision|imagine|code|mini|beta)/,
+  groq: /(whisper|tts|guard|playai|orpheus|distil|compound|allam)/,
+  openrouter: /(lyria|image|audio|embed|tts|whisper)/,
 };
 const INCLUDE: Partial<Record<ProviderId, RegExp>> = {
   openai: /^gpt-\d/,
@@ -100,8 +104,22 @@ export async function listModels(p: ProviderId): Promise<string[]> {
       ids = [...PROVIDERS[p].fixedModels!];
     } else {
       const all: string[] = [];
-      for await (const m of compat(p).models.list()) all.push(String(m.id).replace(/^models\//, ""));
-      if (route === "openrouter" && p !== "openrouter") {
+      const free: string[] = [];
+      for await (const m of compat(p).models.list()) {
+        const id = String(m.id).replace(/^models\//, "");
+        all.push(id);
+        const pr = (m as unknown as { pricing?: { prompt?: string; completion?: string } }).pricing;
+        if (id.endsWith(":free") || (pr && Number(pr.prompt) === 0 && Number(pr.completion) === 0)) free.push(id);
+      }
+      if (p === "openrouter") {
+        // 무료 모델을 앞에, 그다음 유료 모델
+        const exc = EXCLUDE.openrouter!;
+        const f = free.filter((x) => !exc.test(x) && x !== "openrouter/free").sort((a, b) => cmpVersion(a, b));
+        const out = [...f, ...(free.includes("openrouter/free") ? ["openrouter/free"] : []), ...all.filter((x) => !free.includes(x)).sort()];
+        modelCache.set(cacheKey, { at: Date.now(), ids: out });
+        return out;
+      }
+      if (route === "openrouter") {
         const pre = PROVIDERS[p].openrouterPrefix!;
         ids = all.filter((x) => x.startsWith(pre));
       } else ids = all;
@@ -130,11 +148,14 @@ export async function listModels(p: ProviderId): Promise<string[]> {
 export async function resolveModel(m: Member): Promise<string> {
   const route = routeOf(m.provider);
   if (m.model) {
-    if (route === "openrouter" && m.provider !== "openrouter" && !m.model.includes("/")) return PROVIDERS[m.provider].openrouterPrefix + m.model;
-    return m.model;
+    const want = route === "openrouter" && m.provider !== "openrouter" && !m.model.includes("/") ? PROVIDERS[m.provider].openrouterPrefix + m.model : m.model;
+    // "qwen", "gemma" 처럼 일부만 적었으면 목록에서 맞는 모델을 찾는다 (무료·최신 우선)
+    const list = await listModels(m.provider);
+    if (!list.length || list.includes(want)) return want;
+    const q = m.model.toLowerCase();
+    return list.find((x) => x.toLowerCase().includes(q)) ?? want;
   }
   if (m.provider === "anthropic") return CLAUDE_DEFAULT;
-  if (m.provider === "openrouter") return "openrouter/auto";
   if (route === "direct" && PROVIDERS[m.provider].fixedModels) return PROVIDERS[m.provider].fixedModels![0];
   const list = await listModels(m.provider);
   if (list[0]) return list[0];

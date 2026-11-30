@@ -1,6 +1,6 @@
 # 💬 AI 카톡방 — 여러 회사 AI를 한 단톡방에 불러서 대화시키기
 
-**ChatGPT · Claude · Gemini · Grok · DeepSeek · Perplexity**(+ OpenRouter로 Llama·Qwen·Mistral 등)를
+**Claude · Gemini · GPT-OSS · Qwen · Gemma · Nemotron** (유료로 ChatGPT·Grok·DeepSeek·Perplexity 추가 가능)을
 카톡 단체방처럼 한 방에 초대해서, 대표님(나)이 말을 걸면 **AI들이 서로 이어받으며 대화**합니다.
 
 - 💬 **AI들과 대화**: 한마디 하면 AI들이 차례로 답하고, 서로 `@이름`으로 질문을 넘깁니다.
@@ -11,26 +11,26 @@
   - 모델은 각 회사 API에서 목록을 받아와 고르거나, 비워두면 그 회사 최신 모델 자동 선택
 - 📝 **콘텐츠 제작**: 팀장·작가·검수·디자이너 역할을 각각 다른 AI에게 맡겨
   작성 → 검수(반려·재작성) → 인스타 카드뉴스 → 대표 승인 → 발행까지 진행
-  (예: 팀장=Claude, 작가=ChatGPT, 검수=Gemini, 디자이너=Grok)
+  (기본: 팀장=Claude, 작가=Claude, 검수=Gemini, 디자이너=GPT-OSS — 👥 에서 변경)
 
 화면: 왼쪽 `📋 발행 목록 / 👑 대표 할 일`, 오른쪽 AI 단톡방. 모바일은 하단 탭.
 
-## AI 연결 (넣은 키만큼 AI가 들어와요)
+## AI 연결 — 기본 구성: Claude(유료) + 무료 AI 5개
 
-| AI | 환경변수 | 키 발급 |
-|---|---|---|
-| ChatGPT (OpenAI) | `OPENAI_API_KEY` | platform.openai.com/api-keys |
-| Claude (Anthropic) | `ANTHROPIC_API_KEY` | console.anthropic.com |
-| Gemini (Google) | `GEMINI_API_KEY` | aistudio.google.com/apikey (무료 할당량 있음) |
-| Grok (xAI) | `XAI_API_KEY` | console.x.ai |
-| DeepSeek | `DEEPSEEK_API_KEY` | platform.deepseek.com |
-| Perplexity (웹검색) | `PERPLEXITY_API_KEY` | perplexity.ai/settings/api |
-| **전부 한 번에** | `OPENROUTER_API_KEY` | openrouter.ai/keys — 키 하나로 Claude 외 모든 회사 + Llama·Qwen·Mistral 등 |
+| 멤버 | 만든 곳 | 연결 | 비용 | 환경변수 / 키 발급 |
+|---|---|---|---|---|
+| Claude | Anthropic | Anthropic API | 유료 | `ANTHROPIC_API_KEY` — console.anthropic.com |
+| Gemini | Google | Google AI Studio | **무료 할당량** | `GEMINI_API_KEY` — aistudio.google.com/apikey |
+| GPT-OSS | OpenAI(공개 모델) | Groq | **무료 플랜** | `GROQ_API_KEY` — console.groq.com/keys |
+| Qwen | Alibaba | Groq | **무료 플랜** | (위와 같은 키) |
+| Gemma | Google(공개 모델) | OpenRouter `:free` | **무료** | `OPENROUTER_API_KEY` — openrouter.ai/keys |
+| Nemotron | NVIDIA | OpenRouter `:free` | **무료** | (위와 같은 키) |
 
+- ChatGPT·Grok·Perplexity·DeepSeek 본체는 무료 API가 없어요(웹 무료판을 자동으로 조작하는 건 약관 위반이라 쓰지 않습니다). 나중에 유료 키를 넣고 👥 에서 초대하면 됩니다.
+- 무료 플랜은 분당/하루 호출 수 제한이 있어요. 막히면 그 AI만 "연결 오류로 쉴게요" 하고 나머지는 계속 대화해요.
+- 무료 플랜은 입력 내용이 모델 개선에 쓰일 수 있어요(특히 Gemini 무료). 민감한 내용은 Claude에게만 맡기세요.
+- 무료 모델 목록은 자주 바뀌어요. 멤버 모델에 `gemma`, `qwen`처럼 일부만 적어두면 그때그때 있는 무료·최신 모델을 자동으로 찾아요.
 - 키가 하나도 없으면 **데모 모드**(가짜 대답)로 화면과 흐름을 체험할 수 있어요.
-- 자체 키가 없는 회사는 OpenRouter 키가 있으면 자동으로 OpenRouter를 거쳐 연결돼요.
-- 프록시나 호환 서버를 쓰려면 `OPENAI_BASE_URL`, `GEMINI_BASE_URL` 처럼 `_BASE_URL` 로 주소를 바꿀 수 있어요.
-- 비용: 대표님 한마디에 AI 발언 수(기본 6번)만큼 API 호출이 일어나요. 👥 멤버에서 줄일 수 있어요.
 
 ## 그 밖의 연결 (콘텐츠 발행용)
 
@@ -95,7 +95,7 @@ npm run dev                  # http://localhost:3000
 
 ## 사용 팁
 - 💬 "연말 매출 올릴 아이디어 각자 내고 서로 평가해줘" → 6개 AI가 돌아가며 토론
-- 💬 "@Perplexity 요즘 SNS 트렌드 찾아줘" → 퍼플렉시티만 웹검색해서 답
+- 💬 "@Gemini 요즘 SNS 트렌드 알려줘" → Gemini만 답
 - 📝 "크리스마스 이벤트 네이버랑 인스타 글 써줘" → 팀장 AI가 플랫폼별로 배분 → 작가 AI 작성 → 검수 AI 검토
 - 📝 "인스타 글 더 짧게 고쳐줘", "다 승인해" → 수정 지시 / 채팅으로 승인
 - 우측 상단 **자동진행** 스위치를 끄면 AI들이 멈춥니다.

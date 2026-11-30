@@ -14,6 +14,8 @@ export interface ProviderMeta {
   openrouterPrefix?: string;
   /** 모델 목록 API가 없거나 고정 기본값을 쓰는 경우 */
   fixedModels?: string[];
+  /** 무료로 쓸 수 있는지 안내 */
+  free: string;
   aliases: string[];
   defaultPersona: string;
   signup: string;
@@ -22,6 +24,7 @@ export interface ProviderMeta {
 export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   openai: {
     id: "openai",
+    free: "유료 (무료 API 없음)",
     label: "ChatGPT",
     company: "OpenAI",
     short: "GPT",
@@ -35,6 +38,7 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   },
   anthropic: {
     id: "anthropic",
+    free: "유료 (API 키)",
     label: "Claude",
     company: "Anthropic",
     short: "C",
@@ -46,6 +50,7 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   },
   gemini: {
     id: "gemini",
+    free: "무료 할당량 있음 (Google AI Studio 키)",
     label: "Gemini",
     company: "Google",
     short: "G",
@@ -59,6 +64,7 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   },
   xai: {
     id: "xai",
+    free: "유료 (무료 API 없음)",
     label: "Grok",
     company: "xAI",
     short: "X",
@@ -72,6 +78,7 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   },
   deepseek: {
     id: "deepseek",
+    free: "유료 (저렴)",
     label: "DeepSeek",
     company: "DeepSeek",
     short: "DS",
@@ -86,6 +93,7 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   },
   perplexity: {
     id: "perplexity",
+    free: "유료 (Pro 구독 시 월 크레딧)",
     label: "Perplexity",
     company: "Perplexity",
     short: "P",
@@ -98,10 +106,24 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
     defaultPersona: "실시간 웹 검색 담당. 최신 정보와 출처를 확인해서 알려준다.",
     signup: "https://www.perplexity.ai/settings/api",
   },
+  groq: {
+    id: "groq",
+    free: "무료 (Groq 무료 플랜, 분당·일일 호출 제한)",
+    label: "Groq",
+    company: "Groq (무료 오픈모델: GPT-OSS·Qwen·Llama)",
+    short: "GQ",
+    color: "#F55036",
+    envKey: "GROQ_API_KEY",
+    baseURL: "https://api.groq.com/openai/v1",
+    aliases: [],
+    defaultPersona: "빠르게 반응하는 오픈소스 AI.",
+    signup: "https://console.groq.com/keys",
+  },
   openrouter: {
     id: "openrouter",
+    free: "무료 모델 있음 (:free 모델, 하루 호출 수 제한)",
     label: "OpenRouter",
-    company: "OpenRouter (Llama·Qwen·Mistral 등)",
+    company: "OpenRouter (무료 모델: Gemma·Nemotron 등)",
     short: "OR",
     color: "#7C3AED",
     envKey: "OPENROUTER_API_KEY",
@@ -112,23 +134,47 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   },
 };
 
-export const PROVIDER_ORDER: ProviderId[] = ["openai", "anthropic", "gemini", "xai", "deepseek", "perplexity", "openrouter"];
+export const PROVIDER_ORDER: ProviderId[] = ["anthropic", "gemini", "groq", "openrouter", "openai", "xai", "deepseek", "perplexity"];
 
+/**
+ * 기본 멤버: Claude(유료 API) + 무료로 쓸 수 있는 AI들.
+ * model 에 "gpt-oss-120b", "qwen" 처럼 일부만 적으면 그 회사 모델 목록에서 맞는 걸 찾아 쓴다.
+ */
 export const DEFAULT_MEMBERS: Member[] = [
-  { id: "gpt", name: "ChatGPT", provider: "openai", model: "", persona: PROVIDERS.openai.defaultPersona, active: true },
-  { id: "claude", name: "Claude", provider: "anthropic", model: "", persona: PROVIDERS.anthropic.defaultPersona, active: true },
-  { id: "gemini", name: "Gemini", provider: "gemini", model: "", persona: PROVIDERS.gemini.defaultPersona, active: true },
-  { id: "grok", name: "Grok", provider: "xai", model: "", persona: PROVIDERS.xai.defaultPersona, active: true },
-  { id: "deepseek", name: "DeepSeek", provider: "deepseek", model: "", persona: PROVIDERS.deepseek.defaultPersona, active: true },
-  { id: "perplexity", name: "Perplexity", provider: "perplexity", model: "", persona: PROVIDERS.perplexity.defaultPersona, active: true },
+  { id: "claude", name: "Claude", provider: "anthropic", model: "", persona: "신중하고 깊이 있는 분석가. 글을 잘 다듬고 빈틈과 위험을 짚는다.", active: true },
+  { id: "gemini", name: "Gemini", provider: "gemini", model: "", persona: "트렌드와 데이터에 밝은 리서처. 최신 흐름과 사례를 잘 가져온다.", active: true },
+  { id: "gptoss", name: "GPT-OSS", provider: "groq", model: "gpt-oss-120b", persona: "OpenAI가 공개한 오픈 모델. 구조적으로 정리하고 실행 가능한 체크리스트를 잘 만든다.", active: true },
+  { id: "qwen", name: "Qwen", provider: "groq", model: "qwen", persona: "알리바바의 AI. 아이디어를 많이, 빠르게 쏟아내는 브레인스토머.", active: true },
+  { id: "gemma", name: "Gemma", provider: "openrouter", model: "gemma", persona: "구글의 오픈 모델. 고객 입장에서 쉽고 친근하게 다시 말해 준다.", active: true },
+  { id: "nemotron", name: "Nemotron", provider: "openrouter", model: "nemotron", persona: "엔비디아의 AI. 논리와 숫자로 따지고, 남들과 다른 반대 의견을 낸다.", active: true },
 ];
 
 export const DEFAULT_ROLES: Record<Exclude<Role, "publisher">, string> = {
   pm: "claude",
-  writer: "gpt",
+  writer: "claude",
   reviewer: "gemini",
-  designer: "grok",
+  designer: "gptoss",
 };
+
+/** 모델 계열별 아바타 (같은 회사라도 모델에 따라 구분) */
+const FAMILY: { re: RegExp; short: string; color: string }[] = [
+  { re: /gpt-oss/i, short: "OSS", color: "#10A37F" },
+  { re: /qwen/i, short: "Q", color: "#615CED" },
+  { re: /llama/i, short: "L", color: "#0467DF" },
+  { re: /gemma/i, short: "Gm", color: "#34A853" },
+  { re: /nemotron/i, short: "N", color: "#76B900" },
+  { re: /ernie/i, short: "E", color: "#2932E1" },
+  { re: /mistral/i, short: "M", color: "#FA520F" },
+  { re: /kimi/i, short: "K", color: "#111" },
+];
+
+export function badgeOf(m: Pick<Member, "provider" | "model" | "name">) {
+  if (m.provider === "groq" || m.provider === "openrouter") {
+    const f = FAMILY.find((x) => x.re.test(m.model) || x.re.test(m.name));
+    if (f) return { short: f.short, color: f.color };
+  }
+  return { short: PROVIDERS[m.provider].short, color: PROVIDERS[m.provider].color };
+}
 
 export const ROLE_LABEL: Record<Role, string> = {
   pm: "팀장",

@@ -91,8 +91,8 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
         <div className="modal-body">
           {state.demo && (
             <div className="error-box">
-              지금은 API 키가 하나도 없어서 <b>데모 모드</b>예요(가짜 대답). 회사별 키를 넣으면 진짜 그 AI가 대화합니다. 키 하나로 여러 회사 AI를 쓰려면{" "}
-              <code>OPENROUTER_API_KEY</code> 하나만 넣어도 돼요(Claude 제외).
+              지금은 API 키가 하나도 없어서 <b>데모 모드</b>예요(가짜 대답). 무료로 쓰려면 <code>GEMINI_API_KEY</code>(Google AI Studio),{" "}
+              <code>GROQ_API_KEY</code>(Groq), <code>OPENROUTER_API_KEY</code>(OpenRouter) 무료 키를 넣으세요. Claude는 <code>ANTHROPIC_API_KEY</code>.
             </div>
           )}
 
@@ -106,6 +106,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                   <div className="mem-info">
                     <div className="mem-name">
                       {m.name} <span className="mem-co">{p.company}</span>
+                      {p.free.startsWith("무료") && <span className="free-tag inline">무료</span>}
                     </div>
                     <div className="mem-sub">
                       {route === "direct" ? "🟢 연결됨" : route === "openrouter" ? "🟣 OpenRouter 경유" : state.demo ? "⚪ 데모" : `🔴 키 필요 (${p.envKey})`}
@@ -160,6 +161,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                   <span>
                     <b>{PROVIDERS[p].label}</b>
                     <small>{PROVIDERS[p].company}</small>
+                    <small className={PROVIDERS[p].free.startsWith("무료") ? "free-tag" : ""}>{PROVIDERS[p].free}</small>
                   </span>
                 </button>
               ))}
