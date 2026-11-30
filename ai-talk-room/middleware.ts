@@ -10,6 +10,7 @@ export async function middleware(req: NextRequest) {
     pathname === "/login" ||
     pathname === "/api/login" ||
     pathname.startsWith("/api/card/") || // 인스타가 가져갈 카드 이미지는 공개
+    pathname.startsWith("/api/image/") || // 그림 AI 이미지도 공개(추측 불가능한 id)
     pathname === "/api/mcp" || // 외부 AI(MCP)는 연결 키로 따로 확인
     pathname === "/api/kakao/callback"
   )

@@ -311,6 +311,21 @@ export default function Chat(props: Props) {
                 )}
               </div>
             );
+          } else if (m.kind === "image" && m.media) {
+            content = (
+              <div className="bubble card img-card">
+                <a href={`/api/image/${m.media}`} target="_blank" rel="noreferrer" className="gen-img">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/image/${m.media}`} alt={m.text} loading="lazy" />
+                </a>
+                <div className="card-body small">
+                  <Linkify text={m.text} />
+                </div>
+                <a className="card-btn" href={`/api/image/${m.media}`} download={`adissam-${m.media.slice(0, 8)}.jpg`}>
+                  이미지 저장
+                </a>
+              </div>
+            );
           } else if (m.kind === "design" && post) {
             content = (
               <div className="bubble card">

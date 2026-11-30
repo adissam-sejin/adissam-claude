@@ -26,6 +26,7 @@ async function handlePOST(req: Request) {
         model: String(raw.model || "").slice(0, 100).trim(),
         persona: String(raw.persona || "").slice(0, 600),
         tag: String(raw.tag || "").slice(0, 8).trim() || undefined,
+        kind: raw.kind === "image" ? "image" : undefined,
         active: raw.active !== false,
       });
     }

@@ -158,6 +158,7 @@ export const DEFAULT_MEMBERS: Member[] = [
   { id: "gptoss", tag: "정리왕", name: "GPT-OSS", provider: "groq", model: "gpt-oss-120b", persona: "OpenAI가 공개한 오픈 모델. 구조적으로 정리하고 실행 가능한 체크리스트를 잘 만든다.", active: true },
   { id: "qwen", tag: "아이디어", name: "Qwen", provider: "groq", model: "qwen", persona: "알리바바의 AI. 아이디어를 많이, 빠르게 쏟아내는 브레인스토머.", active: true },
   { id: "gemma", tag: "고객 시선", name: "Gemma", provider: "openrouter", model: "gemma", persona: "구글의 오픈 모델. 고객 입장에서 쉽고 친근하게 다시 말해 준다.", active: true },
+  { id: "painter", tag: "이미지", name: "그리미", provider: "gemini", kind: "image", model: "", persona: "아디쌤 브랜드 전속 픽셀아트 일러스트레이터. 부르면 브랜드 스타일로 그림을 그린다.", active: true },
   { id: "nemotron", tag: "반대 의견", name: "Nemotron", provider: "openrouter", model: "nemotron", persona: "엔비디아의 AI. 논리와 숫자로 따지고, 남들과 다른 반대 의견을 낸다.", active: true },
 ];
 
@@ -214,7 +215,7 @@ export function mentionedMembers(text: string, members: Member[]): Member[] {
   const t = text.toLowerCase();
   const found: { m: Member; at: number }[] = [];
   for (const m of members) {
-    const keys = [m.name, ...(m.name === PROVIDERS[m.provider].label ? PROVIDERS[m.provider].aliases : [])];
+    const keys = [m.name, ...(m.kind === "image" ? ["이미지", "그림"] : m.name === PROVIDERS[m.provider].label ? PROVIDERS[m.provider].aliases : [])];
     let best = -1;
     for (const k of keys) {
       const i = t.indexOf("@" + k.toLowerCase());

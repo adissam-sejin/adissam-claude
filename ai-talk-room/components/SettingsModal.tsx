@@ -69,6 +69,10 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
           {field("target", "타깃 고객")}
           {field("tone", "말투 / 톤")}
           {field("banned_words", "금지어 / 주의사항", true, "예: 최고, 1등, 무조건 (과장 표현)")}
+          <label className="field">
+            <span>비주얼 스타일 가이드 (그림 AI가 매번 따라요)</span>
+            <textarea className="style-guide" value={String(f.brand_style ?? "")} onChange={(e) => setF({ ...f, brand_style: e.target.value })} />
+          </label>
 
           <KeysSection state={state} toast={toast} onSaved={onSaved} />
 

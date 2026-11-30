@@ -60,6 +60,8 @@ export interface Member {
   persona: string;
   /** 사무실 명찰 (예: 아이디어, 반대 의견) */
   tag?: string;
+  /** chat: 대화하는 AI, image: 부르면 그림을 그리는 AI */
+  kind?: "chat" | "image";
   active: boolean;
 }
 
@@ -70,7 +72,7 @@ export interface Message {
   sender: Sender;
   text: string;
   /** text: 대화, task: 대표의 콘텐츠 제작 지시, continue/stop: 대화 제어 */
-  kind: "text" | "task" | "continue" | "stop" | "draft" | "review" | "design" | "approval" | "published";
+  kind: "text" | "task" | "continue" | "stop" | "draft" | "review" | "design" | "approval" | "published" | "image";
   /** 콘텐츠 작업 중 이 AI가 맡은 역할(대화 메시지는 null) */
   role?: Role | null;
   post_id: string | null;
@@ -78,6 +80,8 @@ export interface Message {
   state: "pending" | "processing" | "done" | null;
   /** 공유 게시판(깃허브/드라이브)에서 들어온 메시지면 그 출처 */
   source?: "github" | "drive" | "mcp" | null;
+  /** 이미지 메시지면 akr_images 의 id */
+  media?: string | null;
   created_at: string;
 }
 
@@ -97,6 +101,8 @@ export interface Settings {
   target: string;
   tone: string;
   banned_words: string;
+  /** 이미지 담당 AI가 매번 따르는 비주얼 스타일 가이드 */
+  brand_style?: string;
   members?: Member[];
   roles?: Partial<Record<Role, string>>;
   max_turns?: number;
@@ -111,10 +117,17 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   brand_name: "아디쌤",
-  brand_desc: "브랜드 소개를 설정에서 입력해 주세요.",
-  target: "20~40대 직장인",
+  brand_desc: "26년차 디자이너이자 AI 강사 아디쌤. 디자이너·크리에이터·1인 사업자에게 AI 활용법을 쉽고 실전적으로 가르치는 강의와 무료특강을 운영한다.",
+  target: "AI를 일에 쓰고 싶은 디자이너·크리에이터·1인 사업자",
   tone: "친근하고 신뢰감 있는 말투, 과장 없이 구체적으로",
   banned_words: "",
+  brand_style: `아디쌤 브랜드 비주얼 가이드
+- 무드: 세련되면서 귀여운 픽셀아트(도트) 감성. '아디쌤 AI 오피스' 세계관 — 작은 픽셀 캐릭터와 AI들이 아늑한 사무실에서 일하는 장면
+- 색: 차콜 #2B2A2A(외곽선·어두운 면), 레드 #E1251A(핵심 포인트 1곳), 크림 #F4F1EA(배경), 앰버 #FFBF00(강조), 그린 #7CC691(식물·소품), 우드 #C98B4F(바닥·가구). 이 팔레트 밖의 색은 최소화
+- 형태: 두꺼운 검은 외곽선, 오른쪽 아래로 떨어지는 단단한 오프셋 그림자, 둥근 모서리, 넉넉한 여백, 정돈된 구도
+- 그림체: 16비트 픽셀아트, 평면 채색. 사진 질감·3D 렌더·과한 그라데이션·네온 금지
+- 글자: 이미지 안에 글자를 넣지 않는다(글자는 앱이 따로 얹음). 꼭 필요하면 아주 짧은 영문 대문자만
+- 피할 것: 실존 인물 사진, 타사 로고·캐릭터, 어둡고 무서운 분위기, 복잡한 배경`,
 };
 
 export const PLATFORM_LABEL: Record<Platform, string> = {

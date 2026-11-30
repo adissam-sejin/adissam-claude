@@ -24,6 +24,9 @@ export interface Store {
   /** 여러 기기가 동시에 같은 AI 차례를 실행하지 않도록 잠금 */
   claimLock(name: string, ms: number): Promise<boolean>;
   releaseLock(name: string): Promise<void>;
+  /** 생성 이미지 저장/읽기 (읽기는 uuid 로 공개) */
+  addImage(img: { id: string; mime: string; data: string; prompt: string }): Promise<void>;
+  getImage(id: string): Promise<{ mime: string; data: string } | null>;
   /** 인스타 카드 이미지용 공개 정보 (로그인 없이) */
   cardData(id: string): Promise<{ post: Post | null; brand_name: string }>;
   /** 입장 비밀번호 토큰 확인 (DB에 비밀번호를 두는 방식일 때) */
@@ -124,6 +127,12 @@ class SupabaseStore implements Store {
   async cardData(id: string) {
     return { post: await this.getPost(id), brand_name: (await this.getSettings()).brand_name };
   }
+  async addImage(img: { id: string; mime: string; data: string; prompt: string }) {
+    this.ok(await this.db.from(P + "images").insert(img));
+  }
+  async getImage(id: string) {
+    return (this.ok(await this.db.from(P + "images").select("mime,data").eq("id", id).maybeSingle()) as { mime: string; data: string }) ?? null;
+  }
 }
 
 // ───────────────────────── Supabase (공개 키 + DB 함수, 기본 배포 방식) ─────────────────────────
@@ -161,7 +170,7 @@ class RpcStore implements Store {
     return this.call<Message[]>("list_messages", { limit });
   }
   addMessage(m: Message) {
-    return this.call<Message>("add_message", { row: { source: null, role: null, ...m } });
+    return this.call<Message>("add_message", { row: { source: null, role: null, media: null, ...m } });
   }
   updateMessage(id: string, patch: Partial<Message>, expectState?: Message["state"]) {
     return this.call<Message | null>("update_message", { id, patch, has_expect: expectState !== undefined, expect_state: expectState ?? null });
@@ -178,6 +187,12 @@ class RpcStore implements Store {
   async releaseLock(name: string) {
     await this.call("release_lock", { name });
   }
+  async addImage(img: { id: string; mime: string; data: string; prompt: string }) {
+    await this.call("add_image", img);
+  }
+  async getImage(id: string) {
+    return (await this.call<{ mime: string; data: string } | null>("image", { id }, "")) ?? null;
+  }
   async cardData(id: string) {
     const r = await this.call<{ post: Post | null; brand_name: string }>("card", { id }, "");
     return { post: r?.post ?? null, brand_name: r?.brand_name || DEFAULT_SETTINGS.brand_name };
@@ -189,6 +204,7 @@ interface FileDB {
   posts: Post[];
   messages: Message[];
   settings: Partial<Settings>;
+  images?: { id: string; mime: string; data: string; prompt: string }[];
 }
 
 class FileStore implements Store {
@@ -206,6 +222,14 @@ class FileStore implements Store {
   }
   async cardData(id: string) {
     return { post: await this.getPost(id), brand_name: (await this.getSettings()).brand_name };
+  }
+  addImage(img: { id: string; mime: string; data: string; prompt: string }) {
+    return this.tx((db) => {
+      (db.images ??= []).push(img);
+    });
+  }
+  getImage(id: string) {
+    return this.tx((db) => (db.images ?? []).find((i) => i.id === id) ?? null, false);
   }
   constructor(private file: string) {}
 

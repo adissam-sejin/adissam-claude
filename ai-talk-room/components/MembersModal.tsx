@@ -15,20 +15,20 @@ interface Props {
 
 const ROLES: Exclude<Role, "publisher">[] = ["pm", "writer", "reviewer", "designer"];
 
-function ModelPicker({ provider, value, onChange, enabled }: { provider: ProviderId; value: string; onChange: (v: string) => void; enabled: boolean }) {
+function ModelPicker({ provider, value, onChange, enabled, kind }: { provider: ProviderId; value: string; onChange: (v: string) => void; enabled: boolean; kind?: string }) {
   const [models, setModels] = useState<string[] | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    fetch(`/api/models?provider=${provider}`)
+    fetch(`/api/models?provider=${provider}${kind === "image" ? "&kind=image" : ""}`)
       .then((r) => r.json())
       .then((j) => alive && setModels(j.models ?? []))
       .catch(() => alive && setModels([]));
     return () => {
       alive = false;
     };
-  }, [provider, enabled]);
-  const listId = `models-${provider}`;
+  }, [provider, enabled, kind]);
+  const listId = `models-${provider}-${kind ?? "chat"}`;
   return (
     <>
       <input
@@ -124,7 +124,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                             : state.demo
                               ? "⚪ 데모"
                               : "🔴 키 필요 (설정 → AI 키)"}
-                      {m.provider !== "external" && ` · ${m.model || "자동(최신)"}`}
+                      {m.provider !== "external" && ` · ${m.kind === "image" ? "그림 · " : ""}${m.model || "자동(최신)"}`}
                     </div>
                   </div>
                   <label className="auto-toggle" onClick={(e) => e.stopPropagation()}>
@@ -141,7 +141,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                     {m.provider !== "external" ? (
                       <label className="field">
                         <span>모델</span>
-                        <ModelPicker provider={m.provider} value={m.model} onChange={(v) => up(m.id, { model: v })} enabled={!!route} />
+                        <ModelPicker provider={m.provider} value={m.model} onChange={(v) => up(m.id, { model: v })} enabled={!!route} kind={m.kind} />
                       </label>
                     ) : (
                       <McpConnect member={m} saved={(state.settings.members ?? []).some((x) => x.id === m.id)} toast={toast} />

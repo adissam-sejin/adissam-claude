@@ -21,6 +21,7 @@ import {
   writerUser,
 } from "./agents";
 import { kakaoNotify } from "./kakao";
+import { generateImage, imagePrompt, pickAspect } from "./image";
 import { syncBridges } from "./bridge";
 import { isDemo, jsonCall, resolveModel, routeOf, streamText } from "./llm";
 import { DEFAULT_ROLES, membersOf, mentionedMembers } from "./providers";
@@ -93,6 +94,8 @@ function usable(m: Member) {
   return m.active && (isDemo() || !!routeOf(m.provider));
 }
 
+const isPainter = (m: Member) => m.kind === "image";
+
 export function activeMembers(s: Settings) {
   return membersOf(s).filter(usable);
 }
@@ -130,11 +133,13 @@ export function planChat(messages: Message[], s: Settings): ChatPlan | null {
 
   const ids = new Set(members.map((m) => m.id));
   const after = messages.slice(anchorIdx + 1);
-  const replies = after.filter((m) => ids.has(m.sender) && !m.role && m.kind === "text");
+  const replies = after.filter((m) => ids.has(m.sender) && !m.role && (m.kind === "text" || m.kind === "image"));
 
   // 대표님이 특정 AI를 불렀으면 그 AI들만 한 번씩 답한다
   const fromBoard = !!anchor.source && anchor.sender !== "ceo";
-  const called = anchor.sender === "ceo" || fromBoard ? mentionedMembers(anchor.text, members) : [];
+  // 그림 AI는 대표님이 직접 불렀을 때만 (사용량 아끼기)
+  const called = (anchor.sender === "ceo" || fromBoard ? mentionedMembers(anchor.text, members) : []).filter((m) => !isPainter(m) || anchor.sender === "ceo");
+  const talkers = members.filter((m) => !isPainter(m));
   // 외부 AI(게시판)가 말하면 우리 AI들은 2번만 반응 (무한 핑퐁 방지)
   const maxTurns = Math.max(1, Math.min(s.max_turns ?? 6, 30));
   const budget = called.length ? called.length : fromBoard ? Math.min(2, maxTurns) : maxTurns;
@@ -147,20 +152,21 @@ export function planChat(messages: Message[], s: Settings): ChatPlan | null {
     return next ? { next, left } : null;
   }
 
+  if (!talkers.length) return null;
   // 직전 발언이 다른 AI를 @불렀으면 그 AI가 답한다
   const last = replies[replies.length - 1];
   if (last) {
-    const tagged = mentionedMembers(last.text, members).filter((m) => m.id !== last.sender);
+    const tagged = mentionedMembers(last.text, talkers).filter((m) => m.id !== last.sender);
     if (tagged[0]) return { next: tagged[0], left };
   }
   // 아직 말 안 한 AI 순서대로, 다 했으면 가장 오래 쉰 AI
-  const fresh = members.find((m) => !spoken.has(m.id));
+  const fresh = talkers.find((m) => !spoken.has(m.id));
   if (fresh) return { next: fresh, left };
   const lastSpoke = (id: string) => {
     for (let i = replies.length - 1; i >= 0; i--) if (replies[i].sender === id) return i;
     return -1;
   };
-  const next = [...members].filter((m) => m.id !== last?.sender).sort((a, b) => lastSpoke(a.id) - lastSpoke(b.id))[0] ?? members[0];
+  const next = [...talkers].filter((m) => m.id !== last?.sender).sort((a, b) => lastSpoke(a.id) - lastSpoke(b.id))[0] ?? talkers[0];
   return { next, left };
 }
 
@@ -220,6 +226,14 @@ async function chatTurn(plan: ChatPlan, messages: Message[], settings: Settings,
   const s = store();
   if (!(await s.claimLock("chat", 120_000))) return emit({ type: "idle" });
   const me = plan.next;
+  if (isPainter(me)) {
+    try {
+      await paintTurn(me, messages, settings, emit);
+    } finally {
+      await s.releaseLock("chat");
+    }
+    return;
+  }
   try {
     const members = membersOf(settings);
     const msg: Message = { id: newId(), sender: me.id, text: "", kind: "text", role: null, post_id: null, state: null, created_at: now() };
@@ -258,6 +272,28 @@ async function chatTurn(plan: ChatPlan, messages: Message[], settings: Settings,
     await say(emit, me.id, `⚠️ 연결 오류로 이번엔 쉴게요. (${errText(e).slice(0, 160)})`);
   } finally {
     await s.releaseLock("chat");
+  }
+}
+
+// ───────────── 그림 AI ─────────────
+async function paintTurn(me: Member, messages: Message[], settings: Settings, emit: Emit) {
+  const s = store();
+  const members = membersOf(settings);
+  const req = [...messages].reverse().find((m) => m.sender === "ceo" && m.kind === "text");
+  const request = (req?.text ?? "").replace(/@\S+/g, "").trim() || "브랜드 무드를 보여주는 그림";
+  emit({ type: "typing", sender: me.id });
+  if (isDemo() || !routeOf("gemini")) {
+    await say(emit, me.id, "(데모) Gemini 키를 넣으면 아디쌤 픽셀 스타일로 진짜 그림을 그려 드려요 🎨 설정 → AI 키 넣기에서 Gemini 키를 넣어 주세요.");
+    return;
+  }
+  try {
+    const aspect = pickAspect(request);
+    const img = await generateImage(imagePrompt(request, messages, members, settings), aspect, me.model || undefined);
+    const id = newId();
+    await s.addImage({ id, mime: img.mime, data: img.data, prompt: request.slice(0, 500) });
+    await say(emit, me.id, img.text || `그렸어요! (${aspect})`, { kind: "image", media: id });
+  } catch (e) {
+    await say(emit, me.id, `⚠️ 그림을 못 그렸어요: ${errText(e).slice(0, 200)}`);
   }
 }
 

@@ -1,6 +1,7 @@
 import { guard } from "@/lib/ctx";
 import { NextResponse } from "next/server";
 import { listModels, routeOf } from "@/lib/llm";
+import { listImageModels } from "@/lib/image";
 import { PROVIDERS } from "@/lib/providers";
 import { ProviderId } from "@/lib/types";
 
@@ -10,7 +11,8 @@ export const dynamic = "force-dynamic";
 async function handleGET(req: Request) {
   const p = new URL(req.url).searchParams.get("provider") as ProviderId;
   if (!PROVIDERS[p]) return NextResponse.json({ error: "unknown provider" }, { status: 400 });
-  const models = await listModels(p);
+  const kind = new URL(req.url).searchParams.get("kind");
+  const models = kind === "image" ? await listImageModels() : await listModels(p);
   return NextResponse.json({ route: routeOf(p), models: models.slice(0, 200) });
 }
 
