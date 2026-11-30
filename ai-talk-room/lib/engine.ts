@@ -288,7 +288,7 @@ async function handleTask(msg: Message, history: Message[], posts: Post[], setti
     if (isDemo()) await sleep(600);
 
     for (const np of r.new_posts ?? []) {
-      if (["naver", "tistory", "instagram", "threads"].includes(np.platform)) await s.createPost(emptyPost(np.platform, np.title, np.brief));
+      if (["naver", "youtube", "instagram", "threads"].includes(np.platform)) await s.createPost(emptyPost(np.platform, np.title, np.brief));
     }
     for (const rv of r.revisions ?? []) {
       const p = posts.find((x) => x.id === rv.post_id);
@@ -374,7 +374,7 @@ async function doReview(post: Post, settings: Settings, emit: Emit) {
     const issues = Array.isArray(r.issues) ? r.issues : [];
     const notes = issues.map((i) => "• " + i).join("\n");
     const passed = !!r.pass || p.revision_count >= MAX_REVISIONS;
-    const next: PostStatus = !passed ? "drafting" : p.platform === "instagram" ? "designing" : "pending_approval";
+    const next: PostStatus = !passed ? "drafting" : p.platform === "instagram" || p.platform === "youtube" ? "designing" : "pending_approval";
 
     await s.updatePost(p.id, { status: next, review_score: Number(r.score) || 0, review_notes: notes, revision_note: passed ? "" : notes || r.chat });
     let chat = r.chat || (passed ? "통과입니다 ✅" : "수정이 필요해요");
@@ -400,11 +400,11 @@ async function doDesign(post: Post, settings: Settings, emit: Emit) {
   try {
     const r: DesignResult = isDemo()
       ? demo.design(p)
-      : await jsonCall<DesignResult>(me, { system: designerSystem(settings, me), user: designerUser(p), schema: DESIGN_SCHEMA, effort: "low" });
+      : await jsonCall<DesignResult>(me, { system: designerSystem(settings, me, p), user: designerUser(p), schema: DESIGN_SCHEMA, effort: "low" });
     if (isDemo()) await sleep(700);
     const slides = (Array.isArray(r.slides) ? r.slides : []).filter((x) => x && x.heading).slice(0, 10);
     await s.updatePost(p.id, { status: "pending_approval", slides });
-    await say(emit, me.id, r.chat || `카드뉴스 ${slides.length}장 만들었어요 🎨`, { kind: "design", role: "designer", post_id: p.id });
+    await say(emit, me.id, r.chat || (p.platform === "youtube" ? `썸네일 ${slides.length}안 만들었어요 🎨` : `카드뉴스 ${slides.length}장 만들었어요 🎨`), { kind: "design", role: "designer", post_id: p.id });
     await requestApproval(p.id, emit);
     emit({ type: "changed" });
   } catch (e) {
@@ -418,7 +418,7 @@ async function requestApproval(postId: string, emit: Emit) {
   const p = await store().getPost(postId);
   if (!p) return;
   await say(emit, "system", `👑 대표님 승인 대기: [${PLATFORM_LABEL[p.platform]}] ${p.title}`, { kind: "approval", post_id: p.id });
-  await kakaoNotify(`[AI 톡방] 승인 요청 👑\n[${PLATFORM_LABEL[p.platform]}] ${p.title}\n검수 ${p.review_score ?? "-"}점`);
+  await kakaoNotify(`[Adissam's AI Talk] 승인 요청 👑\n[${PLATFORM_LABEL[p.platform]}] ${p.title}\n검수 ${p.review_score ?? "-"}점`);
 }
 
 // ───────────── 발행봇 ─────────────
@@ -435,7 +435,7 @@ async function doPublish(post: Post, emit: Emit) {
       role: "publisher",
       post_id: p.id,
     });
-    await kakaoNotify(`[AI 톡방] 발행 완료 🚀\n[${PLATFORM_LABEL[p.platform]}] ${p.title}`, r.url || undefined);
+    await kakaoNotify(`[Adissam's AI Talk] 발행 완료 🚀\n[${PLATFORM_LABEL[p.platform]}] ${p.title}`, r.url || undefined);
   } else {
     await s.updatePost(p.id, { status: "approved", publish_error: r.message });
     await say(emit, "publisher", `${r.manual ? "📋" : "⚠️"} [${PLATFORM_LABEL[p.platform]}] ${r.message}`, {

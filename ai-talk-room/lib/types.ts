@@ -1,4 +1,4 @@
-export type Platform = "naver" | "tistory" | "instagram" | "threads";
+export type Platform = "naver" | "youtube" | "instagram" | "threads";
 
 /**
  * 내부 상태 → 화면 표시
@@ -58,6 +58,8 @@ export interface Member {
   /** 비우면 그 회사의 최신 모델을 자동 선택 */
   model: string;
   persona: string;
+  /** 사무실 명찰 (예: 아이디어, 반대 의견) */
+  tag?: string;
   active: boolean;
 }
 
@@ -108,7 +110,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  brand_name: "우리 브랜드",
+  brand_name: "아디쌤",
   brand_desc: "브랜드 소개를 설정에서 입력해 주세요.",
   target: "20~40대 직장인",
   tone: "친근하고 신뢰감 있는 말투, 과장 없이 구체적으로",
@@ -117,14 +119,22 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
   naver: "네이버",
-  tistory: "티스토리",
+  youtube: "유튜브",
   instagram: "인스타",
   threads: "스레드",
 };
 
+/** 플랫폼 로고 (public/logos) */
+export const PLATFORM_LOGO: Record<Platform, string> = {
+  naver: "/logos/naver.svg",
+  youtube: "/logos/youtube.svg",
+  instagram: "/logos/instagram.svg",
+  threads: "/logos/threads.svg",
+};
+
 export const PLATFORM_EMOJI: Record<Platform, string> = {
   naver: "🟢",
-  tistory: "🟠",
+  youtube: "🔴",
   instagram: "🟣",
   threads: "⚫",
 };

@@ -153,12 +153,12 @@ export const PROVIDER_ORDER: ProviderId[] = ["anthropic", "gemini", "groq", "ope
  * model 에 "gpt-oss-120b", "qwen" 처럼 일부만 적으면 그 회사 모델 목록에서 맞는 걸 찾아 쓴다.
  */
 export const DEFAULT_MEMBERS: Member[] = [
-  { id: "claude", name: "Claude", provider: "anthropic", model: "", persona: "신중하고 깊이 있는 분석가. 글을 잘 다듬고 빈틈과 위험을 짚는다.", active: true },
-  { id: "gemini", name: "Gemini", provider: "gemini", model: "", persona: "트렌드와 데이터에 밝은 리서처. 최신 흐름과 사례를 잘 가져온다.", active: true },
-  { id: "gptoss", name: "GPT-OSS", provider: "groq", model: "gpt-oss-120b", persona: "OpenAI가 공개한 오픈 모델. 구조적으로 정리하고 실행 가능한 체크리스트를 잘 만든다.", active: true },
-  { id: "qwen", name: "Qwen", provider: "groq", model: "qwen", persona: "알리바바의 AI. 아이디어를 많이, 빠르게 쏟아내는 브레인스토머.", active: true },
-  { id: "gemma", name: "Gemma", provider: "openrouter", model: "gemma", persona: "구글의 오픈 모델. 고객 입장에서 쉽고 친근하게 다시 말해 준다.", active: true },
-  { id: "nemotron", name: "Nemotron", provider: "openrouter", model: "nemotron", persona: "엔비디아의 AI. 논리와 숫자로 따지고, 남들과 다른 반대 의견을 낸다.", active: true },
+  { id: "claude", tag: "분석가", name: "Claude", provider: "anthropic", model: "", persona: "신중하고 깊이 있는 분석가. 글을 잘 다듬고 빈틈과 위험을 짚는다.", active: true },
+  { id: "gemini", tag: "리서처", name: "Gemini", provider: "gemini", model: "", persona: "트렌드와 데이터에 밝은 리서처. 최신 흐름과 사례를 잘 가져온다.", active: true },
+  { id: "gptoss", tag: "정리왕", name: "GPT-OSS", provider: "groq", model: "gpt-oss-120b", persona: "OpenAI가 공개한 오픈 모델. 구조적으로 정리하고 실행 가능한 체크리스트를 잘 만든다.", active: true },
+  { id: "qwen", tag: "아이디어", name: "Qwen", provider: "groq", model: "qwen", persona: "알리바바의 AI. 아이디어를 많이, 빠르게 쏟아내는 브레인스토머.", active: true },
+  { id: "gemma", tag: "고객 시선", name: "Gemma", provider: "openrouter", model: "gemma", persona: "구글의 오픈 모델. 고객 입장에서 쉽고 친근하게 다시 말해 준다.", active: true },
+  { id: "nemotron", tag: "반대 의견", name: "Nemotron", provider: "openrouter", model: "nemotron", persona: "엔비디아의 AI. 논리와 숫자로 따지고, 남들과 다른 반대 의견을 낸다.", active: true },
 ];
 
 export const DEFAULT_ROLES: Record<Exclude<Role, "publisher">, string> = {
@@ -168,24 +168,33 @@ export const DEFAULT_ROLES: Record<Exclude<Role, "publisher">, string> = {
   designer: "gptoss",
 };
 
-/** 모델 계열별 아바타 (같은 회사라도 모델에 따라 구분) */
-const FAMILY: { re: RegExp; short: string; color: string }[] = [
+/** 모델 계열별 아바타 (같은 회사라도 모델에 따라 구분). logo 가 있으면 회사 로고 이미지 */
+const FAMILY: { re: RegExp; short: string; color: string; logo?: string }[] = [
   { re: /gpt-oss/i, short: "OSS", color: "#10A37F" },
-  { re: /qwen/i, short: "Q", color: "#615CED" },
-  { re: /llama/i, short: "L", color: "#0467DF" },
-  { re: /gemma/i, short: "Gm", color: "#34A853" },
-  { re: /nemotron/i, short: "N", color: "#76B900" },
+  { re: /qwen/i, short: "Q", color: "#615CED", logo: "/logos/qwen.svg" },
+  { re: /llama/i, short: "L", color: "#0467DF", logo: "/logos/meta.svg" },
+  { re: /gemma/i, short: "Gm", color: "#4285F4", logo: "/logos/google.svg" },
+  { re: /nemotron/i, short: "N", color: "#76B900", logo: "/logos/nvidia.svg" },
+  { re: /mistral/i, short: "M", color: "#FA520F", logo: "/logos/mistralai.svg" },
+  { re: /deepseek/i, short: "DS", color: "#5786FE", logo: "/logos/deepseek.svg" },
   { re: /ernie/i, short: "E", color: "#2932E1" },
-  { re: /mistral/i, short: "M", color: "#FA520F" },
   { re: /kimi/i, short: "K", color: "#111" },
 ];
 
-export function badgeOf(m: Pick<Member, "provider" | "model" | "name">) {
+const PROVIDER_LOGO: Partial<Record<ProviderId, string>> = {
+  anthropic: "/logos/claude.svg",
+  gemini: "/logos/googlegemini.svg",
+  xai: "/logos/x.svg",
+  deepseek: "/logos/deepseek.svg",
+  perplexity: "/logos/perplexity.svg",
+};
+
+export function badgeOf(m: Pick<Member, "provider" | "model" | "name">): { short: string; color: string; logo?: string } {
   if (m.provider === "groq" || m.provider === "openrouter") {
     const f = FAMILY.find((x) => x.re.test(m.model) || x.re.test(m.name));
-    if (f) return { short: f.short, color: f.color };
+    if (f) return { short: f.short, color: f.color, logo: f.logo };
   }
-  return { short: PROVIDERS[m.provider].short, color: PROVIDERS[m.provider].color };
+  return { short: PROVIDERS[m.provider].short, color: PROVIDERS[m.provider].color, logo: PROVIDER_LOGO[m.provider] };
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -214,4 +223,16 @@ export function mentionedMembers(text: string, members: Member[]): Member[] {
     if (best >= 0) found.push({ m, at: best });
   }
   return found.sort((a, b) => a.at - b.at).map((x) => x.m);
+}
+
+/** 화면용 짧은 회사 표기 (예: ALIBABA · FREE) */
+export function companyOf(m?: Pick<Member, "provider" | "model" | "name">) {
+  if (!m) return "";
+  const t = m.model + " " + m.name;
+  if (m.provider === "groq" || m.provider === "openrouter") {
+    const fam = /qwen/i.test(t) ? "ALIBABA" : /gemma/i.test(t) ? "GOOGLE" : /nemotron/i.test(t) ? "NVIDIA" : /gpt-oss/i.test(t) ? "OPENAI OSS" : /llama/i.test(t) ? "META" : /mistral/i.test(t) ? "MISTRAL" : PROVIDERS[m.provider].label.toUpperCase();
+    return fam + " · FREE";
+  }
+  if (m.provider === "external") return "EXTERNAL";
+  return PROVIDERS[m.provider].company.toUpperCase() + (m.provider === "gemini" ? " · FREE" : "");
 }

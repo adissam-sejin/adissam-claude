@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Platform, PLATFORM_EMOJI, PLATFORM_LABEL, Post, STATUS_SUB_LABEL } from "@/lib/types";
+import { Platform, PLATFORM_LABEL, PLATFORM_LOGO, Post, STATUS_SUB_LABEL } from "@/lib/types";
 import type { AppState } from "./App";
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 
 const WRITE_URL: Record<Platform, string> = {
   naver: "https://blog.naver.com/GoBlogWrite.naver",
-  tistory: "https://www.tistory.com/",
+  youtube: "https://studio.youtube.com/",
   instagram: "https://www.instagram.com/",
   threads: "https://www.threads.com/",
 };
@@ -43,7 +43,8 @@ export default function PostModal({ post, onClose, onAction, toast }: Props) {
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <span className={`plat-chip plat-${post.platform}`}>
-            {PLATFORM_EMOJI[post.platform]} {PLATFORM_LABEL[post.platform]}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={PLATFORM_LOGO[post.platform]} alt="" /> {PLATFORM_LABEL[post.platform]}
           </span>
           <span className="status-chip">{STATUS_SUB_LABEL[post.status]}</span>
           <button className="close" onClick={onClose} aria-label="닫기">
@@ -70,7 +71,7 @@ export default function PostModal({ post, onClose, onAction, toast }: Props) {
               {post.publish_error && <div className="error-box">{post.publish_error}</div>}
               {post.published_url && (
                 <a className="pub-link" href={post.published_url} target="_blank" rel="noreferrer">
-                  🔗 발행된 글 보기
+                  발행된 글 보기
                 </a>
               )}
               {post.slides.length > 0 && (
@@ -103,7 +104,7 @@ export default function PostModal({ post, onClose, onAction, toast }: Props) {
                   setEdit(false);
                 }}
               >
-                💾 저장
+                저장
               </button>
               <button onClick={() => setEdit(false)}>취소</button>
             </>
@@ -112,7 +113,7 @@ export default function PostModal({ post, onClose, onAction, toast }: Props) {
               {post.status === "pending_approval" && (
                 <>
                   <button className="btn-approve" onClick={() => onAction(post.id, "approve")}>
-                    ✅ 승인하고 발행
+                    승인하고 발행
                   </button>
                   <button
                     className="btn-reject"
@@ -121,7 +122,7 @@ export default function PostModal({ post, onClose, onAction, toast }: Props) {
                       if (fb !== null) onAction(post.id, "reject", { feedback: fb });
                     }}
                   >
-                    ↩️ 반려
+                    반려
                   </button>
                 </>
               )}
@@ -134,18 +135,18 @@ export default function PostModal({ post, onClose, onAction, toast }: Props) {
               {post.status === "approved" && post.publish_error && (
                 <>
                   <a className="btn" href={WRITE_URL[post.platform]} target="_blank" rel="noreferrer">
-                    ✏️ {PLATFORM_LABEL[post.platform]} 글쓰기 열기
+                    {PLATFORM_LABEL[post.platform]} 글쓰기 열기
                   </a>
                   <div className="manual-done">
                     <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="발행한 글 주소(선택)" />
                     <button className="btn-approve" onClick={() => onAction(post.id, "mark_published", { url })}>
-                      🚀 발행했어요
+                      발행했어요
                     </button>
                   </div>
-                  <button onClick={() => onAction(post.id, "retry_publish")}>🔁 자동발행 재시도</button>
+                  <button onClick={() => onAction(post.id, "retry_publish")}>자동발행 재시도</button>
                 </>
               )}
-              {!working && post.content && <button onClick={() => setEdit(true)}>✏️ 직접 수정</button>}
+              {!working && post.content && <button onClick={() => setEdit(true)}>직접 수정</button>}
               <button
                 className="btn-danger"
                 onClick={() => {

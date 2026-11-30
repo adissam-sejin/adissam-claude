@@ -31,8 +31,7 @@ export function fullText(post: Post, limit?: number) {
 
 export function manualWriteUrl(p: Platform) {
   if (p === "naver") return "https://blog.naver.com/GoBlogWrite.naver";
-  if (p === "tistory")
-    return process.env.TISTORY_BLOG_NAME ? `https://${process.env.TISTORY_BLOG_NAME}.tistory.com/manage/newpost` : "https://www.tistory.com/";
+  if (p === "youtube") return "https://studio.youtube.com/";
   if (p === "instagram") return "https://www.instagram.com/";
   return "https://www.threads.com/";
 }
@@ -153,15 +152,17 @@ export async function publish(post: Post): Promise<PublishResult> {
       await sendWebhook(post);
       return r;
     }
-    // 네이버(글쓰기 API 2020년 종료)·티스토리(Open API 2024년 종료) 또는 토큰 미설정 → 웹훅 또는 수동
+    // 네이버(글쓰기 API 2020년 종료)·유튜브(영상 파일 필요) 또는 토큰 미설정 → 웹훅 또는 수동
     const w = await sendWebhook(post);
     if (w.ok) return { ok: true, url: w.url, message: "자동화 웹훅으로 발행 요청을 보냈어요" };
     return {
       ok: false,
       manual: true,
       message:
-        post.platform === "naver" || post.platform === "tistory"
-          ? "이 플랫폼은 공식 발행 API가 없어서 대표님이 붙여넣기만 해주시면 돼요. [복사하기] → [글쓰기 열기]"
+        post.platform === "naver"
+          ? "네이버는 공식 발행 API가 없어서 대표님이 붙여넣기만 해주시면 돼요. [본문 복사] → [글쓰기 열기]"
+          : post.platform === "youtube"
+          ? "유튜브는 영상 파일이 있어야 올릴 수 있어요. 기획안대로 촬영한 뒤 [유튜브 스튜디오 열기]에서 제목·설명을 붙여넣어 주세요."
           : "발행 토큰이 아직 없어요. 설정 가이드대로 토큰을 넣거나, 복사해서 직접 올려 주세요.",
     };
   } catch (e) {

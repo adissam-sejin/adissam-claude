@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PROVIDER_ORDER, PROVIDERS, ROLE_LABEL } from "@/lib/providers";
+import { badgeOf, companyOf, PROVIDER_ORDER, PROVIDERS, ROLE_LABEL } from "@/lib/providers";
 import { Member, ProviderId, Role } from "@/lib/types";
 import type { AppState } from "./App";
 import { Avatar } from "./Chat";
@@ -88,7 +88,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <b>👥 AI 멤버 초대 · 관리</b>
+          <b>AI 멤버 · 초대</b>
           <button className="close" onClick={onClose} aria-label="닫기">
             ✕
           </button>
@@ -96,8 +96,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
         <div className="modal-body">
           {state.demo && (
             <div className="error-box">
-              지금은 API 키가 하나도 없어서 <b>데모 모드</b>예요(가짜 대답). 무료로 쓰려면 <code>GEMINI_API_KEY</code>(Google AI Studio),{" "}
-              <code>GROQ_API_KEY</code>(Groq), <code>OPENROUTER_API_KEY</code>(OpenRouter) 무료 키를 넣으세요. Claude는 <code>ANTHROPIC_API_KEY</code>.
+              지금은 AI 키가 하나도 없어서 <b>데모 모드</b>예요(가짜 대답). 오른쪽 위 <b>설정 → AI 키 넣기</b>에서 Claude 키와 무료 키(Gemini·Groq·OpenRouter)를 붙여넣으면 진짜 AI가 대화해요.
             </div>
           )}
 
@@ -110,7 +109,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                   <Avatar sender={m.id} members={members} size={40} />
                   <div className="mem-info">
                     <div className="mem-name">
-                      {m.name} <span className="mem-co">{p.company}</span>
+                      {m.name} <span className="mem-co">{companyOf(m)}</span>
                       {p.free.startsWith("무료") && <span className="free-tag inline">무료</span>}
                     </div>
                     <div className="mem-sub">
@@ -124,7 +123,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                             ? "🟣 OpenRouter 경유"
                             : state.demo
                               ? "⚪ 데모"
-                              : `🔴 키 필요 (${p.envKey})`}
+                              : "🔴 키 필요 (설정 → AI 키)"}
                       {m.provider !== "external" && ` · ${m.model || "자동(최신)"}`}
                     </div>
                   </div>
@@ -149,6 +148,10 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                         이 AI는 자기 앱(피클·그록봇·ChatGPT 등)에서 공유 게시판을 읽고 답을 남겨요. 게시판 글 첫머리에 <code>[{m.name}]</code> 을 붙이게 하세요. 시키는 문구는 ⚙️ 설정 → 공유 게시판에서 복사할 수 있어요.
                       </p>
                     )}
+                    <label className="field">
+                      <span>사무실 명찰 (8자 이내, 예: 아이디어)</span>
+                      <input value={m.tag ?? ""} maxLength={8} onChange={(e) => up(m.id, { tag: e.target.value })} />
+                    </label>
                     <label className="field">
                       <span>성격 / 역할 (이 AI에게 주는 캐릭터)</span>
                       <textarea value={m.persona} onChange={(e) => up(m.id, { persona: e.target.value })} />
@@ -175,9 +178,15 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
             <div className="add-grid">
               {PROVIDER_ORDER.map((p) => (
                 <button key={p} onClick={() => add(p)}>
-                  <span className="add-dot" style={{ background: PROVIDERS[p].color }}>
-                    {PROVIDERS[p].short}
-                  </span>
+                  {(() => {
+                    const b = badgeOf({ provider: p, model: "", name: "" });
+                    return (
+                      <span className="add-dot" style={{ background: b.logo ? "#FFFFFF" : b.color }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {b.logo ? <img src={b.logo} alt="" /> : b.short}
+                      </span>
+                    );
+                  })()}
                   <span>
                     <b>{PROVIDERS[p].label}</b>
                     <small>{PROVIDERS[p].company}</small>
@@ -215,7 +224,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
         </div>
         <div className="modal-foot">
           <button className="btn-approve" onClick={save}>
-            💾 저장
+            저장
           </button>
           <button onClick={onClose}>닫기</button>
         </div>

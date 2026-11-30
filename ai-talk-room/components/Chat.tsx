@@ -2,9 +2,10 @@
 
 import { Fragment, useEffect, useRef } from "react";
 import { ROOM_MODE_LABEL } from "@/lib/agents";
-import { badgeOf, PROVIDERS, ROLE_LABEL } from "@/lib/providers";
-import { Member, Message, PLATFORM_EMOJI, PLATFORM_LABEL, RoomMode, Sender } from "@/lib/types";
+import { badgeOf, companyOf, PROVIDERS, ROLE_LABEL } from "@/lib/providers";
+import { Member, Message, PLATFORM_LABEL, PLATFORM_LOGO, Role, RoomMode, Sender } from "@/lib/types";
 import type { AppState } from "./App";
+import { IcCheck, IcLink, IcPlus, IcRocket, IcSend } from "./Icons";
 
 interface Props {
   state: AppState;
@@ -65,34 +66,98 @@ function Linkify({ text }: { text: string }) {
 }
 
 function cleanStream(t: string) {
-  return t.replace(/^\s*제목\s*[:：]\s*/, "📝 ").replace(/\n-{3,}\n?/g, "\n\n");
+  return t.replace(/^\s*제목\s*[:：]\s*/, "").replace(/\n-{3,}\n?/g, "\n\n");
 }
 
 export function memberOf(sender: Sender, members: Member[]) {
   return members.find((m) => m.id === sender);
 }
 
-export function Avatar({ sender, members, size }: { sender: Sender; members: Member[]; size?: number }) {
+/** AI 프로필: 회사 로고(흰 타일) 또는 색 타일 + 약자 */
+export function Avatar({ sender, members, size = 36 }: { sender: Sender; members: Member[]; size?: number }) {
   const m = memberOf(sender, members);
-  const style: React.CSSProperties = size ? { width: size, height: size, fontSize: size * 0.38, borderRadius: size * 0.38 } : {};
+  const box: React.CSSProperties = { width: size, height: size, borderRadius: Math.round(size * 0.25), fontSize: Math.round(size * 0.3) };
   if (sender === "publisher")
     return (
-      <div className="avatar" style={{ background: "#495057", ...style }}>
-        🚀
+      <div className="avatar" style={{ ...box, background: "#2B2A2A" }} title="발행봇">
+        <IcRocket size={Math.round(size * 0.55)} color="#FFFFFF" />
       </div>
     );
-  if (!m)
+  if (!m || m.provider === "external")
     return (
-      <div className="avatar" style={{ background: sender.startsWith("ext:") ? "#868E96" : "#adb5bd", ...style }}>
-        {sender.startsWith("ext:") ? "🔗" : "🤖"}
+      <div className="avatar" style={{ ...box, background: "#868E96" }} title={m?.name ?? sender.replace(/^ext:/, "")}>
+        <IcLink size={Math.round(size * 0.55)} color="#FFFFFF" />
       </div>
     );
   const p = PROVIDERS[m.provider];
   const b = badgeOf(m);
+  if (b.logo)
+    return (
+      <div className="avatar" style={{ ...box, background: "#FFFFFF" }} title={`${m.name} · ${p.company}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={b.logo} alt="" style={{ width: "58%", height: "58%" }} />
+      </div>
+    );
   return (
-    <div className="avatar ai" style={{ background: b.color, ...style }} title={`${m.name} · ${p.company}`}>
+    <div className="avatar txt" style={{ ...box, background: b.color }} title={`${m.name} · ${p.company}`}>
       {b.short}
     </div>
+  );
+}
+
+const companyLabel = (m?: Member) => companyOf(m);
+
+const MODES: { k: RoomMode; label: string }[] = [
+  { k: "free", label: "자유대화" },
+  { k: "debate", label: "토론" },
+  { k: "brainstorm", label: "브레인스토밍" },
+  { k: "work", label: "작업분담" },
+];
+
+/** 톡방 위 픽셀 사무실: AI들이 책상에 앉아 있다 */
+function Office({ members, roles, typing, onMembers }: { members: Member[]; roles: Partial<Record<Role, string>>; typing: Sender | null; onMembers: () => void }) {
+  const roleOf = (id: string) =>
+    (Object.entries(roles) as [Role, string][])
+      .filter(([, mid]) => mid === id)
+      .map(([r]) => ROLE_LABEL[r])[0];
+  return (
+    <section className="office" aria-label="AI 오피스">
+      <div className="office-wall" />
+      <div className="office-window" aria-hidden="true">
+        <i />
+      </div>
+      <div className="office-sign">오늘의 회의실</div>
+      <div className="office-clock" aria-hidden="true">
+        <i />
+        <b />
+      </div>
+      <div className="office-floor" />
+      <div className="desks">
+        {members.map((m) => {
+          const role = roleOf(m.id);
+          return (
+            <button key={m.id} className={`desk ${typing === m.id ? "talking" : ""}`} onClick={onMembers} title={`${m.name} — ${m.persona}`}>
+              <span className="desk-avatar">
+                <Avatar sender={m.id} members={members} size={42} />
+                <i className={`status ${typing === m.id ? "busy" : ""}`} />
+              </span>
+              <span className="desk-table" />
+              <span className={`desk-tag ${role ? "role" : ""}`}>{role ?? m.tag ?? "멤버"}</span>
+              <span className="desk-name">{m.name}</span>
+            </button>
+          );
+        })}
+        <button className="desk add" onClick={onMembers} aria-label="AI 초대">
+          <span className="desk-avatar">
+            <span className="avatar add-tile">
+              <IcPlus size={18} color="#2B2A2A" />
+            </span>
+          </span>
+          <span className="desk-table" />
+          <span className="desk-tag">초대</span>
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -130,29 +195,19 @@ export default function Chat(props: Props) {
   }, []);
 
   const postById = (id: string | null) => (id ? state.posts.find((p) => p.id === id) : undefined);
+  const mode = state.settings.room_mode ?? "free";
+  void ROOM_MODE_LABEL;
 
   return (
     <div className="chat">
-      <div className="chat-head">
-        <div className="chat-title">
-          AI 단톡방 <span className="cnt">{active.length + 1}</span>
-        </div>
-        <select className="mode-select" value={state.settings.room_mode ?? "free"} onChange={(e) => onRoomMode(e.target.value as RoomMode)} title="대화 방식">
-          {(Object.keys(ROOM_MODE_LABEL) as RoomMode[]).map((k) => (
-            <option key={k} value={k}>
-              {ROOM_MODE_LABEL[k]}
-            </option>
-          ))}
-        </select>
-        <button className="members" onClick={onMembers} title="AI 초대 / 관리">
-          {active.slice(0, 6).map((m) => (
-            <span key={m.id} className="member" style={{ background: badgeOf(m).color }}>
-              {badgeOf(m).short}
-            </span>
-          ))}
-          <span className="member add">＋</span>
-        </button>
-      </div>
+      <Office members={active} roles={state.settings.roles ?? {}} typing={typing} onMembers={onMembers} />
+      <nav className="modes" aria-label="대화 방식">
+        {MODES.map((x) => (
+          <button key={x.k} className={mode === x.k ? "on" : ""} aria-pressed={mode === x.k} onClick={() => onRoomMode(x.k)}>
+            {x.label}
+          </button>
+        ))}
+      </nav>
 
       <div
         className="chat-list"
@@ -169,10 +224,8 @@ export default function Chat(props: Props) {
         <div className="chat-inner" ref={innerRef}>
         {msgs.length === 0 && (
           <div className="empty-chat">
-            <div className="empty-emoji">👋</div>
+            <div className="empty-title">WELCOME TO THE OFFICE</div>
             <p>
-              {active.map((m) => m.name).join(" · ") || "AI"}
-              <br />
               여러 회사 AI가 한 방에 모였어요. 말을 걸면 서로 이어받아 대화해요.
               <br />
               <b>@이름</b>으로 특정 AI만 부를 수도 있어요.
@@ -180,7 +233,7 @@ export default function Chat(props: Props) {
             <div className="suggest">
               {SUGGESTIONS.map((s) => (
                 <button key={s.text} onClick={() => onSend(s.text, s.mode)}>
-                  {s.mode === "task" ? "📝 " : "💬 "}
+                  <span className="sug-tag">{s.mode === "task" ? "콘텐츠" : "대화"}</span>
                   {s.text}
                 </button>
               ))}
@@ -205,7 +258,7 @@ export default function Chat(props: Props) {
                 {m.kind === "approval" && post?.status === "pending_approval" && (
                   <div className="sys-actions">
                     <button className="btn-approve" onClick={() => onAction(post.id, "approve")}>
-                      ✅ 승인
+                      <IcCheck size={13} /> 승인
                     </button>
                     <button onClick={() => onOpen(post.id)}>원고 보기</button>
                   </div>
@@ -229,7 +282,7 @@ export default function Chat(props: Props) {
                     {m.state === "pending" && <em className="unread">1</em>}
                     {time(m.created_at)}
                   </span>
-                  <div className="bubble yellow">
+                  <div className="bubble mine">
                     {m.source && <span className="src-tag">{m.source === "github" ? "깃허브" : "드라이브"}에서</span>}
                     <Linkify text={m.text} />
                   </div>
@@ -243,8 +296,12 @@ export default function Chat(props: Props) {
             content = (
               <div className={`bubble card ${isStreaming ? "streaming" : ""}`}>
                 <div className="card-head">
-                  {plat ? `${PLATFORM_EMOJI[plat]} ${PLATFORM_LABEL[plat]} 원고` : "📝 원고"}
-                  {isStreaming && <span className="writing">작성중…</span>}
+                  <span className="card-plat">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {plat && <img src={PLATFORM_LOGO[plat]} alt="" />}
+                    {plat ? `${PLATFORM_LABEL[plat]} ${plat === "youtube" ? "기획안" : "원고"}` : "원고"}
+                  </span>
+                  {isStreaming && <span className="writing">WRITING…</span>}
                 </div>
                 <div className="card-body">{isStreaming ? cleanStream(m.text).slice(-900) : m.text}</div>
                 {post && !isStreaming && (
@@ -257,8 +314,8 @@ export default function Chat(props: Props) {
           } else if (m.kind === "design" && post) {
             content = (
               <div className="bubble card">
-                <div className="card-head">🎨 카드뉴스 {post.slides.length}장</div>
-                <div className="thumbs" onClick={() => onOpen(post.id)}>
+                <div className="card-head">{post.platform === "youtube" ? `유튜브 썸네일 ${post.slides.length}안` : `카드뉴스 ${post.slides.length}장`}</div>
+                <div className={`thumbs ${post.platform === "youtube" ? "yt" : ""}`} onClick={() => onOpen(post.id)}>
                   {post.slides.slice(0, 4).map((_, idx) => (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img key={idx} src={`/api/card/${post.id}/${idx}?u=${encodeURIComponent(post.updated_at)}`} alt="" loading="lazy" />
@@ -275,7 +332,7 @@ export default function Chat(props: Props) {
                 <Linkify text={m.text} />
                 {m.kind === "published" && post && post.status === "approved" && post.publish_error && (
                   <div className="inline-actions">
-                    <button onClick={() => onOpen(post.id)}>📋 복사하고 직접 올리기</button>
+                    <button onClick={() => onOpen(post.id)}>복사하고 직접 올리기</button>
                   </div>
                 )}
               </div>
@@ -290,7 +347,8 @@ export default function Chat(props: Props) {
                 <div className="col">
                   {!sameSender && (
                     <div className="name">
-                      {displayName(m, members)}
+                      <b>{displayName(m, members)}</b>
+                      <span className="co">{companyLabel(memberOf(m.sender, members))}</span>
                       {m.source && <span className="src-tag">{m.source === "github" ? "깃허브" : "드라이브"}에서</span>}
                     </div>
                   )}
@@ -308,7 +366,10 @@ export default function Chat(props: Props) {
           <div className="row other">
             <Avatar sender={typing} members={members} />
             <div className="col">
-              <div className="name">{typing === "publisher" ? "발행봇" : memberOf(typing, members)?.name}</div>
+              <div className="name">
+                <b>{typing === "publisher" ? "발행봇" : memberOf(typing, members)?.name}</b>
+                <span className="co">{companyLabel(memberOf(typing, members))}</span>
+              </div>
               <div className="bubble typing">
                 <i />
                 <i />
@@ -319,7 +380,7 @@ export default function Chat(props: Props) {
         )}
         {error && (
           <div className="sys err">
-            <span>⚠️ {error}</span>
+            <span>{error}</span>
             <div className="sys-actions">
               <button onClick={onRetry}>다시 시도</button>
             </div>
@@ -329,22 +390,22 @@ export default function Chat(props: Props) {
       </div>
 
       <div className="composer-tools">
-        <div className="send-mode">
-          <button className={sendMode === "chat" ? "on" : ""} onClick={() => setSendMode("chat")}>
-            💬 AI들과 대화
+        <div className="send-mode" role="group" aria-label="보내기 방식">
+          <button className={sendMode === "chat" ? "on" : ""} aria-pressed={sendMode === "chat"} onClick={() => setSendMode("chat")}>
+            AI들과 대화
           </button>
-          <button className={sendMode === "task" ? "on" : ""} onClick={() => setSendMode("task")}>
-            📝 콘텐츠 제작
+          <button className={sendMode === "task" ? "on" : ""} aria-pressed={sendMode === "task"} onClick={() => setSendMode("task")}>
+            콘텐츠 제작
           </button>
         </div>
         {busy ? (
           <button className="ctl" onClick={() => onControl("stop")}>
-            ⏹ 그만
+            STOP
           </button>
         ) : (
           state.messages.some((m) => m.sender !== "ceo" && m.sender !== "system" && !m.role) && (
             <button className="ctl" onClick={() => onControl("continue")}>
-              🔁 더 얘기해
+              MORE
             </button>
           )
         )}
@@ -362,10 +423,10 @@ export default function Chat(props: Props) {
           rows={1}
           placeholder={
             sendMode === "task"
-              ? "콘텐츠 지시 (예: 크리스마스 이벤트 인스타 글 써줘)"
+              ? "예: 크리스마스 이벤트 유튜브랑 인스타용으로 만들어줘"
               : busy
                 ? "AI들이 대화 중… 끼어들어도 돼요"
-                : "AI들에게 말 걸기 (@Claude 처럼 특정 AI만 부르기)"
+                : "@Claude 처럼 부르거나 모두에게 말 걸기"
           }
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -375,8 +436,8 @@ export default function Chat(props: Props) {
             }
           }}
         />
-        <button type="submit" disabled={!draft.trim()}>
-          전송
+        <button type="submit" disabled={!draft.trim()} aria-label="보내기">
+          <IcSend size={18} color="#FFFFFF" />
         </button>
       </form>
     </div>

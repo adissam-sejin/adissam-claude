@@ -48,8 +48,9 @@ export const PLATFORM_GUIDE: Record<Platform, string> = {
   naver: `네이버 블로그: 1,500~2,500자. 네이버 검색 노출용 핵심 키워드를 제목 앞쪽에 넣고 본문에 자연스럽게 3~5회 반복.
 네이버 에디터는 마크다운이 안 되므로 마크다운 기호(#, **, -) 금지. 소제목은 "▶ 소제목" 형태, 문단은 2~3줄마다 줄바꿈.
 도입(공감) → 본문(정보/경험, 소제목 3~5개) → 마무리(요약+행동 유도) 구조.`,
-  tistory: `티스토리 블로그: 1,500~3,000자. 구글 검색(SEO) 기준. 마크다운 사용 가능(## 소제목, 목록).
-명확한 제목, 첫 문단에 핵심 요약, 소제목 3~5개, 마지막에 요약 정리.`,
+  youtube: `유튜브 영상 기획안: 영상 업로드는 사람이 직접 하므로, 바로 촬영·편집할 수 있는 기획안을 쓴다.
+본문은 이 순서의 소제목으로(마크다운 기호 금지, "▶ 소제목" 형태): ▶ 썸네일 문구(10자 이내 2안) ▶ 영상 길이·형식(쇼츠/롱폼) ▶ 대본(첫 3초 훅 → 본론 → 마무리 CTA, 장면별로 [화면] [대사] 표시) ▶ 설명란(첫 2줄에 핵심, 타임스탬프 포함) ▶ 고정 댓글.
+제목은 검색 키워드를 앞쪽에, 40자 이내. 해시태그는 3~5개.`,
   instagram: `인스타그램 캡션: 300~800자. 첫 줄은 스크롤을 멈추게 하는 훅. 줄바꿈 많이, 이모지 적당히.
 마지막에 저장/공유/댓글 유도 CTA. 해시태그는 10~15개(마지막 줄). 카드뉴스 이미지와 함께 올라간다.`,
   threads: `스레드: 해시태그 포함 450자 이내(절대 500자 초과 금지). 대화하듯 솔직한 1인칭 말투, 첫 문장이 훅.
@@ -71,7 +72,7 @@ export const PM_SCHEMA = {
         additionalProperties: false,
         required: ["platform", "title", "brief"],
         properties: {
-          platform: { type: "string", enum: ["naver", "tistory", "instagram", "threads"] },
+          platform: { type: "string", enum: ["naver", "youtube", "instagram", "threads"] },
           title: { type: "string", description: "가제목" },
           brief: { type: "string", description: "작가에게 줄 작업 지시: 목적, 핵심 메시지, 키워드, 꼭 들어갈 정보" },
         },
@@ -206,7 +207,7 @@ export const DESIGN_SCHEMA = {
   properties: {
     slides: {
       type: "array",
-      description: "4~6장. 첫 장은 표지(헤드라인 15자 이내), 마지막 장은 CTA",
+      description: "인스타: 4~6장(첫 장 표지, 마지막 장 CTA). 유튜브: 썸네일 2안",
       items: {
         type: "object",
         additionalProperties: false,
@@ -226,13 +227,18 @@ export interface DesignResult {
   chat: string;
 }
 
-export function designerSystem(s: Settings, me: Member) {
+export function designerSystem(s: Settings, me: Member, post: Post) {
+  if (post.platform === "youtube") {
+    return `너는 유튜브 썸네일 디자이너 역할을 맡은 "${me.name}"이다. 기획안을 보고 클릭을 부르는 썸네일 문구를 정확히 2안 만든다.
+각 안: heading = 썸네일 큰 글씨(12자 이내, 강한 단어), body = 작은 보조 문구(20자 이내). slides 배열에 2개만 넣는다.
+${brandBlock(s)}`;
+  }
   return `너는 인스타그램 카드뉴스 디자이너 역할을 맡은 "${me.name}"이다. 원고를 4~6장짜리 카드뉴스 문구로 압축한다.
 ${brandBlock(s)}`;
 }
 
 export function designerUser(post: Post) {
-  return `## 캡션 원고\n제목: ${post.title}\n\n${post.content}`;
+  return `## ${post.platform === "youtube" ? "영상 기획안" : "캡션 원고"}\n제목: ${post.title}\n\n${post.content}`;
 }
 
 
@@ -291,7 +297,7 @@ export const demo = {
   pm(latest: string, posts: Post[], writerName: string): PmResult {
     const want: Platform[] = [];
     if (/네이버|naver/i.test(latest)) want.push("naver");
-    if (/티스토리|tistory/i.test(latest)) want.push("tistory");
+    if (/유튜브|youtube|영상/i.test(latest)) want.push("youtube");
     if (/인스타|instagram/i.test(latest)) want.push("instagram");
     if (/스레드|threads/i.test(latest)) want.push("threads");
     const approve = /승인|올려/.test(latest);
@@ -303,7 +309,7 @@ export const demo = {
       return { reply: "(데모 모드) 확인했습니다 대표님! 글이 필요하시면 '○○ 주제로 네이버랑 인스타 글 써줘'처럼 말씀해 주세요 🙌", new_posts: [], revisions: [], approvals: [] };
     }
     const platforms = want.length ? want : (["naver", "instagram", "threads"] as Platform[]);
-    const topic = latest.replace(/(네이버|티스토리|인스타|스레드|랑|이랑|하고|용으로|용|글|써줘|작성해줘|만들어줘|부탁해)/g, " ").replace(/\s+/g, " ").trim() || "신규 소식";
+    const topic = latest.replace(/(네이버|유튜브|인스타|스레드|랑|이랑|하고|용으로|용|글|써줘|작성해줘|만들어줘|부탁해)/g, " ").replace(/\s+/g, " ").trim() || "신규 소식";
     return {
       reply: `넵 대표님! "${topic}" 건으로 ${platforms.map((p) => PLATFORM_LABEL[p]).join(", ")} ${platforms.length}건 진행할게요. @${writerName} 부탁해요 ✍️`,
       new_posts: platforms.map((p) => ({ platform: p, title: `${topic} — ${PLATFORM_LABEL[p]}`, brief: `주제: ${topic}\n타깃에게 핵심 혜택을 쉽게 전달하고 행동을 유도할 것.` })),
@@ -316,13 +322,30 @@ export const demo = {
     const fix = post.revision_note ? `\n\n(수정 반영: ${post.revision_note})` : "";
     const bodies: Record<Platform, string> = {
       naver: `안녕하세요! 오늘은 ${topic}에 대해 이야기해 보려고 해요.\n\n▶ 왜 지금 ${topic}일까요?\n요즘 많은 분들이 궁금해하시는 부분이라 정리해 봤어요.\n\n▶ 핵심 포인트 3가지\n첫째, 쉽게 시작할 수 있어요.\n둘째, 시간을 아껴 줘요.\n셋째, 결과가 눈에 보여요.\n\n▶ 마무리\n${topic}, 오늘 바로 시작해 보세요!${fix}`,
-      tistory: `## ${topic} 한눈에 정리\n\n바쁜 분들을 위해 핵심만 정리했습니다.\n\n## 1. 무엇인가요?\n- 설명 1\n- 설명 2\n\n## 2. 어떻게 하나요?\n단계별로 따라 하면 됩니다.\n\n## 정리\n${topic}의 핵심은 꾸준함입니다.${fix}`,
+      youtube: `▶ 썸네일 문구
+1안: ${topic} 3분 정리
+2안: 이거 모르면 손해
+
+▶ 영상 길이·형식
+쇼츠 50초
+
+▶ 대본
+[화면] 제품 클로즈업 [대사] ${topic}, 아직도 미루세요?
+[화면] 체크리스트 [대사] 딱 3가지만 기억하세요.
+[화면] 로고 [대사] 저장하고 필요할 때 꺼내 보세요!
+
+▶ 설명란
+${topic} 핵심 3가지를 50초로 정리했어요.
+00:00 인트로 00:10 핵심 00:40 마무리
+
+▶ 고정 댓글
+여러분은 어떤 게 제일 궁금하세요?${fix}`,
       instagram: `${topic}, 아직도 미루고 계신가요? 👀\n\n딱 3가지만 기억하세요 👇\n\n1️⃣ 쉽게 시작\n2️⃣ 시간 절약\n3️⃣ 눈에 보이는 결과\n\n저장해 두고 필요할 때 꺼내 보세요 📌${fix}`,
       threads: `솔직히 ${topic} 처음엔 반신반의했어요.\n근데 해보니까 생각보다 훨씬 쉽더라고요.\n고민 중이면 오늘 10분만 투자해 보세요.${fix}`,
     };
     const tags: Record<Platform, string> = {
       naver: "#" + topic.replace(/\s/g, "") + " #정보 #꿀팁",
-      tistory: "#" + topic.replace(/\s/g, "") + " #정리",
+      youtube: "#" + topic.replace(/\s/g, "") + " #쇼츠 #꿀팁",
       instagram: "#" + topic.replace(/\s/g, "") + " #카드뉴스 #꿀팁 #정보공유 #자기계발",
       threads: "",
     };
@@ -336,6 +359,15 @@ export const demo = {
   },
   design(post: Post): DesignResult {
     const topic = post.title.replace(/ 완벽 정리$/, "");
+    if (post.platform === "youtube") {
+      return {
+        slides: [
+          { heading: "이거 모르면 손해", body: `${topic} 3분 정리` },
+          { heading: `${topic.slice(0, 10)}`, body: "딱 3가지만 기억하세요" },
+        ],
+        chat: "썸네일 2안 뽑았어요! 대표님 마음에 드는 걸로 골라 주세요 🎨",
+      };
+    }
     return {
       slides: [
         { heading: topic, body: "딱 3가지만 기억하세요" },

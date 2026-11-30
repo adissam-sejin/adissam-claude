@@ -25,6 +25,7 @@ async function handlePOST(req: Request) {
         provider,
         model: String(raw.model || "").slice(0, 100).trim(),
         persona: String(raw.persona || "").slice(0, 600),
+        tag: String(raw.tag || "").slice(0, 8).trim() || undefined,
         active: raw.active !== false,
       });
     }

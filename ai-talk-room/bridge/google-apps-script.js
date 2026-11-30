@@ -1,5 +1,5 @@
 /**
- * AI 톡방 ↔ 구글드라이브 브릿지 (Google Apps Script)
+ * Adissam's AI Talk ↔ 구글드라이브 브릿지 (Google Apps Script)
  *
  * 설치 (5분):
  * 1. https://script.google.com → 새 프로젝트 → 이 코드를 통째로 붙여넣기
@@ -24,7 +24,7 @@ function doPost(e) {
   var done = folder_(root, '처리됨');
 
   // 1) 대화기록 갱신
-  var header = '# AI 톡방 대화기록\n' +
+  var header = "# Adissam's AI Talk 대화기록\n" +
     '(이 파일은 자동으로 갱신돼요. 답장은 "보낸메시지" 폴더에 새 파일로, 첫머리에 [자기이름]을 붙여 써 주세요.)\n\n';
   var files = root.getFilesByName('대화기록.md');
   if (files.hasNext()) files.next().setContent(header + (body.transcript || ''));

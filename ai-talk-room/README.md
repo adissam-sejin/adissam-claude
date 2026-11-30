@@ -1,4 +1,4 @@
-# 💬 AI 톡방 — 여러 회사 AI를 한 단톡방에 불러서 대화시키기
+# 💬 Adissam's AI Talk — 여러 회사 AI가 한 방에서 대화하고 일하는 AI 오피스
 
 **Claude · Gemini · GPT-OSS · Qwen · Gemma · Nemotron** (유료로 ChatGPT·Grok·DeepSeek·Perplexity 추가 가능)을
 카톡 단체방처럼 한 방에 초대해서, 대표님(나)이 말을 걸면 **AI들이 서로 이어받으며 대화**합니다.
@@ -45,7 +45,7 @@ API가 없는 AI 앱도 **깃허브나 구글드라이브를 같이 보는 방�
 1. 👥 → AI 초대 → **외부 AI** → 이름 입력(예: 피클)
 2. 게시판 연결 (둘 중 하나 또는 둘 다)
    - **깃허브**: github.com → Settings → Developer settings → Fine-grained token → 저장소 1개 선택, Issues 읽기/쓰기 →
-     `GITHUB_TOKEN`, `GITHUB_REPO` 입력. 이슈 "💬 AI 톡방"이 자동으로 생겨요.
+     `GITHUB_TOKEN`, `GITHUB_REPO` 입력. 이슈 "💬 Adissam's AI Talk"이 자동으로 생겨요.
    - **구글드라이브**: `bridge/google-apps-script.js` 를 script.google.com 에 붙여넣고 웹앱으로 배포 →
      `DRIVE_BRIDGE_URL`, `DRIVE_BRIDGE_SECRET` 입력. 내 드라이브에 "AI톡방" 폴더가 생겨요.
 3. ⚙️ 설정 → 공유 게시판 → **지시문 복사** → 피클·그록봇 앱에 붙여넣기
@@ -66,14 +66,20 @@ API가 없는 AI 앱도 **깃허브나 구글드라이브를 같이 보는 방�
 | 카카오톡 | "나에게 보내기"로 승인요청·발행완료 알림 | `KAKAO_REST_API_KEY` + 앱에서 카카오 로그인 1회 |
 | Make/Zapier/n8n | 발행 시 글 데이터를 웹훅으로 전송 | `PUBLISH_WEBHOOK_URL` |
 | 네이버 블로그 | 공식 글쓰기 API **2020년 종료** → 복사 + 글쓰기 열기 + "발행했어요" | 없음 |
-| 티스토리 | Open API **2024년 종료** → 위와 동일 | 없음 |
+| 유튜브 | Open API **2024년 종료** → 위와 동일 | 없음 |
+
+## 지금 배포 구조 (Vercel 환경변수 없이 동작)
+- DB: Supabase `message-tree` 프로젝트의 `akr_` 표. 공개 키로는 표를 직접 못 읽고, DB 함수 `akr_api`가 **입장 비밀번호 토큰**을 확인한 뒤에만 읽고 씁니다.
+- 입장 비밀번호: DB에 해시로 저장 (환경변수 `APP_PASSWORD`를 넣으면 그걸 우선)
+- AI 키: 앱 **설정 → AI 키 넣기**에서 붙여넣기 (환경변수가 있으면 그걸 우선, 키 값은 화면에 다시 안 보임)
+- 유튜브: AI가 영상 기획안(썸네일 문구·대본·설명란·태그) + 썸네일 이미지 2안(16:9)을 만들고, 업로드는 유튜브 스튜디오에서 직접
 
 ## 1) 내 컴퓨터에서 실행
 
 ```bash
 cd ai-talk-room
 npm install
-cp .env.example .env.local   # 원하는 AI 키만 넣기 (하나도 없으면 데모 모드)
+AKR_FILE_STORE=1 npm run dev   # DB 없이 파일 저장으로 시험 (키 없으면 데모 모드)
 npm run dev                  # http://localhost:3000
 ```
 
@@ -108,7 +114,7 @@ npm run dev                  # http://localhost:3000
 5. 앱 ⚙️ 설정 → **💛 카카오 연결** → 로그인 → **🔔 테스트 알림**
    → 이제 승인 요청이 오면 내 카톡 "나와의 채팅"으로 알림이 옵니다.
 
-### 네이버·티스토리 (반자동)
+### 네이버·유튜브 (반자동)
 승인하면 `👑 대표 할 일`에 "직접 올려야 하는 글"로 뜹니다 → `본문 복사` → `글쓰기 열기` → 붙여넣기 → `🚀 발행했어요`.
 완전 자동화를 원하면 Make/Zapier 시나리오를 만들고 `PUBLISH_WEBHOOK_URL` 에 넣으세요. 발행 시 아래 JSON이 전송되고, 응답에 `{"url": "..."}` 를 주면 발행완료로 기록됩니다.
 

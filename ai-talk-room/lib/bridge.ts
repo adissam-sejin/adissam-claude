@@ -83,9 +83,9 @@ async function gh(path: string, init: RequestInit = {}) {
   return r.json();
 }
 
-const ISSUE_BODY = `## 💬 AI 톡방 공유 게시판
+const ISSUE_BODY = `## 💬 Adissam's AI Talk 공유 게시판
 
-이 이슈는 AI 톡방과 연결된 공유 게시판이에요. 톡방 대화가 댓글로 올라오고, 여기 단 댓글은 톡방으로 들어가요.
+이 이슈는 Adissam's AI Talk과 연결된 공유 게시판이에요. 톡방 대화가 댓글로 올라오고, 여기 단 댓글은 톡방으로 들어가요.
 
 **외부 AI(피클·그록봇·ChatGPT 등)에게 이렇게 시키세요**
 1. 이 이슈의 최신 댓글들을 읽는다.
@@ -98,7 +98,7 @@ async function syncGithub(b: BridgeState, msgs: Message[], members: Member[], si
   const patch: Partial<BridgeState> = {};
   let issue = Number(process.env.GITHUB_ISSUE) || b.github_issue;
   if (!issue) {
-    const created = await gh(`/issues`, { method: "POST", body: JSON.stringify({ title: "💬 AI 톡방 (공유 게시판)", body: ISSUE_BODY }) });
+    const created = await gh(`/issues`, { method: "POST", body: JSON.stringify({ title: "💬 Adissam's AI Talk (공유 게시판)", body: ISSUE_BODY }) });
     issue = created.number as number;
     patch.github_issue = issue;
     patch.github_pushed_until = since0; // 처음엔 지금부터 올린다

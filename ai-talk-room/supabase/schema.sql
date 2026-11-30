@@ -1,7 +1,7 @@
 -- AI 톡방 — Supabase SQL Editor 에 붙여넣고 Run 하세요.
 create table if not exists posts (
   id uuid primary key,
-  platform text not null check (platform in ('naver','tistory','instagram','threads')),
+  platform text not null check (platform in ('naver','youtube','instagram','threads')),
   status text not null,
   title text not null default '',
   brief text not null default '',

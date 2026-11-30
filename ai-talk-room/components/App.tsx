@@ -7,6 +7,15 @@ import Dashboard from "./Dashboard";
 import PostModal from "./PostModal";
 import SettingsModal from "./SettingsModal";
 import MembersModal from "./MembersModal";
+import { IcChat, IcCrown, IcGear, IcList, IcUsers } from "./Icons";
+
+function BrandMark({ size = 34 }: { size?: number }) {
+  return (
+    <span className="brand-mark" style={{ width: size, height: size }}>
+      <IcChat size={Math.round(size * 0.53)} color="#FFFFFF" accent="#E1251A" />
+    </span>
+  );
+}
 
 export interface Integrations {
   supabase: boolean;
@@ -221,7 +230,7 @@ export default function App() {
   }
 
   function quickRequest(p: Platform) {
-    const label = { naver: "네이버", tistory: "티스토리", instagram: "인스타", threads: "스레드" }[p];
+    const label = { naver: "네이버", youtube: "유튜브", instagram: "인스타", threads: "스레드" }[p];
     setDraft(`[${label}] `);
     setSendMode("task");
     setMobileTab("chat");
@@ -231,7 +240,8 @@ export default function App() {
   if (!state) {
     return (
       <div className="loading">
-        <div className="loading-dot">💬</div>AI 톡방 여는 중…
+        <BrandMark size={48} />
+        <span className="loading-text">LOADING OFFICE…</span>
       </div>
     );
   }
@@ -245,9 +255,12 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-logo">💬</span>
-          <span>AI 톡방</span>
-          {state.demo && <span className="badge-demo">데모 모드</span>}
+          <BrandMark />
+          <span className="brand-text">
+            <small>ADISSAM&apos;S</small>
+            <b>AI Talk</b>
+          </span>
+          {state.demo && <span className="badge-demo">DEMO</span>}
         </div>
         <div className="topbar-right">
           <label className="auto-toggle" title="AI들이 알아서 다음 작업을 이어갑니다">
@@ -264,20 +277,19 @@ export default function App() {
                 }
               }}
             />
-            <span className="switch" />
-            <span className="auto-label">자동진행</span>
+            <span className="auto-pill">{auto ? "AUTO ON" : "AUTO OFF"}</span>
           </label>
           <button className="icon-btn" onClick={() => setShowMembers(true)} aria-label="AI 멤버">
-            👥
+            <IcUsers size={18} color="#FFFFFF" />
           </button>
           <button className="icon-btn" onClick={() => setShowSettings(true)} aria-label="설정">
-            ⚙️
+            <IcGear size={18} color="#FFFFFF" />
           </button>
         </div>
       </header>
 
       {state.ephemeral && (
-        <div className="warn">⚠️ 지금은 임시 저장소라 서버가 재시작되면 기록이 사라져요. 설정 → Supabase 연결을 권장해요.</div>
+        <div className="warn">지금은 임시 저장소라 서버가 재시작되면 기록이 사라져요.</div>
       )}
 
       <div className={`layout tab-${mobileTab}`}>
@@ -325,13 +337,16 @@ export default function App() {
 
       <nav className="bottom-nav">
         <button className={mobileTab === "chat" ? "on" : ""} onClick={() => setMobileTab("chat")}>
-          <span>💬</span>톡방
+          <IcChat size={22} color={mobileTab === "chat" ? "#E1251A" : "#ABA9A9"} />
+          톡방
         </button>
         <button className={mobileTab === "list" ? "on" : ""} onClick={() => setMobileTab("list")}>
-          <span>📋</span>발행 목록
+          <IcList size={22} color={mobileTab === "list" ? "#E1251A" : "#ABA9A9"} accent={mobileTab === "list" ? "#FFFFFF" : "#2B2A2A"} />
+          발행 목록
         </button>
         <button className={mobileTab === "todo" ? "on" : ""} onClick={() => setMobileTab("todo")}>
-          <span>👑</span>대표 할 일{todoCount > 0 && <em className="dot-badge">{todoCount}</em>}
+          <IcCrown size={22} color={mobileTab === "todo" ? "#FFBF00" : "#ABA9A9"} />
+          대표 할 일{todoCount > 0 && <em className="px-badge nav">{todoCount}</em>}
         </button>
       </nav>
 

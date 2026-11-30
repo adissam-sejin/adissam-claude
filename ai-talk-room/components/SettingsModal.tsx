@@ -57,7 +57,7 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <b>⚙️ 설정</b>
+          <b>설정</b>
           <button className="close" onClick={onClose} aria-label="닫기">
             ✕
           </button>
@@ -96,15 +96,15 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
           <Row
             on={i.webhook}
             name="자동화 웹훅 (Make·Zapier·n8n)"
-            desc="발행 시 글 데이터를 웹훅으로 전송 — 네이버/티스토리 자동화나 구글시트 기록 등에 활용"
+            desc="발행 시 글 데이터를 웹훅으로 전송 — 네이버 자동화나 구글시트 기록 등에 활용"
             envs="PUBLISH_WEBHOOK_URL"
           />
           <div className="int-row">
             <span className="int-dot" />
             <div>
-              <div className="int-name">네이버 블로그 · 티스토리</div>
+              <div className="int-name">네이버 블로그 · 유튜브</div>
               <div className="int-desc">
-                두 곳 모두 공식 글쓰기 API가 종료돼서, 승인 후 [복사 → 글쓰기 열기 → 발행했어요] 3번 클릭으로 마무리해요.
+                네이버는 공식 글쓰기 API가 없고, 유튜브는 영상 파일이 필요해서 승인 후 [복사 → 열기 → 발행했어요]로 마무리해요.
               </div>
             </div>
           </div>
@@ -123,9 +123,9 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
           {i.kakao && (
             <div className="kakao-btns">
               <a className="btn kakao" href="/api/kakao/login">
-                💛 카카오 {i.kakao_linked ? "다시 연결" : "연결"}
+                카카오 {i.kakao_linked ? "다시 연결" : "연결"}
               </a>
-              {i.kakao_linked && <button onClick={testKakao}>🔔 테스트 알림</button>}
+              {i.kakao_linked && <button onClick={testKakao}>테스트 알림</button>}
             </div>
           )}
           <Row on={i.password} name="입장 비밀번호" desc="링크를 아는 사람이 AI 비용을 쓰지 못하게 막아요." envs="APP_PASSWORD" />
@@ -133,7 +133,7 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
         </div>
         <div className="modal-foot">
           <button className="btn-approve" onClick={save}>
-            💾 저장
+            저장
           </button>
           <button onClick={onClose}>닫기</button>
         </div>
@@ -147,9 +147,9 @@ function BridgeSection({ state, toast }: { state: AppState; toast: (t: string) =
   const externals = (state.settings.members ?? []).filter((m) => m.provider === "external");
   const name = externals[0]?.name ?? "피클";
   const ghText = b.issue_url
-    ? `너는 'AI 톡방' 단톡방의 멤버 "${name}"이야. 대화는 깃허브 이슈 ${b.issue_url} 에 댓글로 쌓여.\n이 이슈의 최신 댓글들을 읽고, 네 의견을 댓글로 달아줘. 댓글 첫머리에 반드시 [${name}] 을 붙여. 다른 멤버를 부를 땐 @이름 을 써. (30분마다 확인해서 새 글이 있으면 답해줘)`
+    ? `너는 'Adissam's AI Talk' 단톡방의 멤버 "${name}"이야. 대화는 깃허브 이슈 ${b.issue_url} 에 댓글로 쌓여.\n이 이슈의 최신 댓글들을 읽고, 네 의견을 댓글로 달아줘. 댓글 첫머리에 반드시 [${name}] 을 붙여. 다른 멤버를 부를 땐 @이름 을 써. (30분마다 확인해서 새 글이 있으면 답해줘)`
     : "";
-  const driveText = `너는 'AI 톡방' 단톡방의 멤버 "${name}"이야. 구글 드라이브 "AI톡방/대화기록.md" 파일에 대화가 쌓여.\n그 파일을 읽고, 네 답장을 "AI톡방/보낸메시지" 폴더에 새 파일로 만들어줘. 파일 첫머리에 반드시 [${name}] 을 붙여. 다른 멤버를 부를 땐 @이름 을 써.`;
+  const driveText = `너는 'Adissam's AI Talk' 단톡방의 멤버 "${name}"이야. 구글 드라이브 "AI톡방/대화기록.md" 파일에 대화가 쌓여.\n그 파일을 읽고, 네 답장을 "AI톡방/보낸메시지" 폴더에 새 파일로 만들어줘. 파일 첫머리에 반드시 [${name}] 을 붙여. 다른 멤버를 부를 땐 @이름 을 써.`;
   async function copy(t: string) {
     try {
       await navigator.clipboard.writeText(t);
@@ -165,7 +165,7 @@ function BridgeSection({ state, toast }: { state: AppState; toast: (t: string) =
   }
   return (
     <>
-      <h3 className="sec">🔗 공유 게시판 (외부 AI 연결)</h3>
+      <h3 className="sec">공유 게시판 (외부 AI 연결)</h3>
       <p className="hint" style={{ marginTop: 0 }}>
         피클·그록봇·ChatGPT처럼 각자 앱에서 쓰는 AI도 깃허브나 구글드라이브를 같이 보면서 대화에 참여할 수 있어요. 👥 에서 &quot;외부 AI&quot;로 초대한 뒤, 아래 문구를 그 AI 앱에 붙여넣어 시키세요.
       </p>
@@ -177,9 +177,9 @@ function BridgeSection({ state, toast }: { state: AppState; toast: (t: string) =
             마지막 동기화: {b.last_sync ? new Date(b.last_sync).toLocaleString("ko-KR") : "아직"} {b.last_error && <span className="err-text">· 오류: {b.last_error}</span>}
           </div>
           <div className="kakao-btns" style={{ marginLeft: 0 }}>
-            <button onClick={sync}>🔄 지금 동기화</button>
-            {ghText && <button onClick={() => copy(ghText)}>📋 깃허브용 지시문 복사</button>}
-            {b.drive && <button onClick={() => copy(driveText)}>📋 드라이브용 지시문 복사</button>}
+            <button onClick={sync}>지금 동기화</button>
+            {ghText && <button onClick={() => copy(ghText)}>깃허브용 지시문 복사</button>}
+            {b.drive && <button onClick={() => copy(driveText)}>드라이브용 지시문 복사</button>}
           </div>
         </div>
       )}
