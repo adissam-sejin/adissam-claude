@@ -52,7 +52,7 @@ function compat(p: ProviderId): OpenAI {
       baseURL: useOR
         ? process.env.OPENROUTER_BASE_URL || PROVIDERS.openrouter.baseURL
         : process.env[PROVIDERS[p].envKey.replace("_API_KEY", "_BASE_URL")] || PROVIDERS[p].baseURL,
-      defaultHeaders: useOR ? { "X-Title": "AI Kakao Room" } : undefined,
+      defaultHeaders: useOR ? { "X-Title": "AI Talk Room" } : undefined,
     });
     compatClients.set(key, c);
   }

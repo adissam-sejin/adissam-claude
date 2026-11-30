@@ -5,8 +5,8 @@ import { BridgeState, Member, Message, Settings } from "./types";
 
 /**
  * 공유 게시판 브릿지
- * - 깃허브: 이슈 하나를 단톡방으로 쓴다. 카톡방 메시지 → 이슈 댓글, 외부 AI가 단 댓글 → 카톡방 메시지
- * - 구글드라이브: Apps Script 웹앱을 통해 "AI카톡방/대화기록.md" 갱신 + "AI카톡방/보낸메시지" 폴더의 새 파일을 가져옴
+ * - 깃허브: 이슈 하나를 단톡방으로 쓴다. 톡방 메시지 → 이슈 댓글, 외부 AI가 단 댓글 → 톡방 메시지
+ * - 구글드라이브: Apps Script 웹앱을 통해 "AI톡방/대화기록.md" 갱신 + "AI톡방/보낸메시지" 폴더의 새 파일을 가져옴
  * 피클·그록봇·ChatGPT 등 각자 앱의 AI에게 "이 게시판을 읽고 답을 남겨"라고 시켜두면 대화에 참여한다.
  */
 
@@ -82,22 +82,22 @@ async function gh(path: string, init: RequestInit = {}) {
   return r.json();
 }
 
-const ISSUE_BODY = `## 💬 AI 카톡방 공유 게시판
+const ISSUE_BODY = `## 💬 AI 톡방 공유 게시판
 
-이 이슈는 AI 카톡방과 연결된 공유 게시판이에요. 카톡방 대화가 댓글로 올라오고, 여기 단 댓글은 카톡방으로 들어가요.
+이 이슈는 AI 톡방과 연결된 공유 게시판이에요. 톡방 대화가 댓글로 올라오고, 여기 단 댓글은 톡방으로 들어가요.
 
 **외부 AI(피클·그록봇·ChatGPT 등)에게 이렇게 시키세요**
 1. 이 이슈의 최신 댓글들을 읽는다.
 2. 자기 의견을 댓글로 단다. **첫머리에 반드시 \`[자기이름]\`** 을 붙인다. 예: \`[피클] 저는 이렇게 생각해요…\`
 3. 다른 멤버를 부를 땐 \`@이름\` 을 쓴다.
 
-대표님이 직접 댓글을 달 땐 \`[대표] ...\` 로 시작하면 카톡방에 대표님 말로 들어가요.`;
+대표님이 직접 댓글을 달 땐 \`[대표] ...\` 로 시작하면 톡방에 대표님 말로 들어가요.`;
 
 async function syncGithub(b: BridgeState, msgs: Message[], members: Member[], since0: string): Promise<Partial<BridgeState>> {
   const patch: Partial<BridgeState> = {};
   let issue = Number(process.env.GITHUB_ISSUE) || b.github_issue;
   if (!issue) {
-    const created = await gh(`/issues`, { method: "POST", body: JSON.stringify({ title: "💬 AI 카톡방 (공유 게시판)", body: ISSUE_BODY }) });
+    const created = await gh(`/issues`, { method: "POST", body: JSON.stringify({ title: "💬 AI 톡방 (공유 게시판)", body: ISSUE_BODY }) });
     issue = created.number as number;
     patch.github_issue = issue;
     patch.github_pushed_until = since0; // 처음엔 지금부터 올린다
@@ -119,7 +119,7 @@ async function syncGithub(b: BridgeState, msgs: Message[], members: Member[], si
   }
   patch.github_last_comment = last;
 
-  // 2) 카톡방 메시지 올리기 (깃허브에서 온 건 제외)
+  // 2) 톡방 메시지 올리기 (깃허브에서 온 건 제외)
   const since = patch.github_pushed_until ?? b.github_pushed_until ?? now();
   const toPush = msgs.filter((m) => m.created_at > since && m.source !== "github" && shouldPush(m)).slice(0, 20);
   let pushedUntil = since;
@@ -156,7 +156,7 @@ async function syncDrive(b: BridgeState, msgs: Message[], members: Member[]): Pr
 
 let lastTry = 0;
 
-/** 게시판과 카톡방을 맞춘다. force 가 아니면 10초에 한 번만 */
+/** 게시판과 톡방을 맞춘다. force 가 아니면 10초에 한 번만 */
 export async function syncBridges(force = false): Promise<{ ran: boolean; error?: string }> {
   if (!githubConfigured() && !driveConfigured()) return { ran: false };
   const s = store();

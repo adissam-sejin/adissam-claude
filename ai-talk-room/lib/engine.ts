@@ -418,7 +418,7 @@ async function requestApproval(postId: string, emit: Emit) {
   const p = await store().getPost(postId);
   if (!p) return;
   await say(emit, "system", `👑 대표님 승인 대기: [${PLATFORM_LABEL[p.platform]}] ${p.title}`, { kind: "approval", post_id: p.id });
-  await kakaoNotify(`[AI 카톡방] 승인 요청 👑\n[${PLATFORM_LABEL[p.platform]}] ${p.title}\n검수 ${p.review_score ?? "-"}점`);
+  await kakaoNotify(`[AI 톡방] 승인 요청 👑\n[${PLATFORM_LABEL[p.platform]}] ${p.title}\n검수 ${p.review_score ?? "-"}점`);
 }
 
 // ───────────── 발행봇 ─────────────
@@ -435,7 +435,7 @@ async function doPublish(post: Post, emit: Emit) {
       role: "publisher",
       post_id: p.id,
     });
-    await kakaoNotify(`[AI 카톡방] 발행 완료 🚀\n[${PLATFORM_LABEL[p.platform]}] ${p.title}`, r.url || undefined);
+    await kakaoNotify(`[AI 톡방] 발행 완료 🚀\n[${PLATFORM_LABEL[p.platform]}] ${p.title}`, r.url || undefined);
   } else {
     await s.updatePost(p.id, { status: "approved", publish_error: r.message });
     await say(emit, "publisher", `${r.manual ? "📋" : "⚠️"} [${PLATFORM_LABEL[p.platform]}] ${r.message}`, {

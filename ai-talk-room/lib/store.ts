@@ -215,7 +215,7 @@ export function store(): Store {
   if (url && key) {
     cached = new SupabaseStore(createClient(url, key, { auth: { persistSession: false } }));
   } else {
-    const dir = process.env.VERCEL ? "/tmp/ai-kakao-room" : path.join(process.cwd(), ".data");
+    const dir = process.env.VERCEL ? "/tmp/ai-talk-room" : path.join(process.cwd(), ".data");
     cached = new FileStore(path.join(dir, "db.json"));
   }
   return cached;

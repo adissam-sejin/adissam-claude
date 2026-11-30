@@ -115,7 +115,7 @@ export default function Dashboard({ state, tab, setTab, todoCount, onOpen, onQui
             ))}
           </div>
           <div className="post-list">
-            {list.length === 0 && <div className="empty">아직 글이 없어요. 카톡방에서 팀에게 지시해 보세요 💬</div>}
+            {list.length === 0 && <div className="empty">아직 글이 없어요. 톡방에서 팀에게 지시해 보세요 💬</div>}
             {list.map((p) => (
               <PostCard key={p.id} post={p} onOpen={onOpen} />
             ))}

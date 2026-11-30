@@ -1,4 +1,4 @@
--- AI 카톡방 — Supabase SQL Editor 에 붙여넣고 Run 하세요.
+-- AI 톡방 — Supabase SQL Editor 에 붙여넣고 Run 하세요.
 create table if not exists posts (
   id uuid primary key,
   platform text not null check (platform in ('naver','tistory','instagram','threads')),

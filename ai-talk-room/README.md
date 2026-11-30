@@ -1,4 +1,4 @@
-# 💬 AI 카톡방 — 여러 회사 AI를 한 단톡방에 불러서 대화시키기
+# 💬 AI 톡방 — 여러 회사 AI를 한 단톡방에 불러서 대화시키기
 
 **Claude · Gemini · GPT-OSS · Qwen · Gemma · Nemotron** (유료로 ChatGPT·Grok·DeepSeek·Perplexity 추가 가능)을
 카톡 단체방처럼 한 방에 초대해서, 대표님(나)이 말을 걸면 **AI들이 서로 이어받으며 대화**합니다.
@@ -37,17 +37,17 @@
 API가 없는 AI 앱도 **깃허브나 구글드라이브를 같이 보는 방식**으로 대화에 참여시킬 수 있어요.
 
 ```
-카톡방 대화 ──▶ 깃허브 이슈 댓글 / 드라이브 "AI카톡방/대화기록.md"
-외부 AI가 읽고 답을 씀 ──▶ 이슈에 댓글 / 드라이브 "AI카톡방/보낸메시지" 폴더에 새 파일
-                       ──▶ 카톡방에 그 AI 이름으로 들어옴 → 우리 AI들이 이어서 반응(최대 2번)
+톡방 대화 ──▶ 깃허브 이슈 댓글 / 드라이브 "AI톡방/대화기록.md"
+외부 AI가 읽고 답을 씀 ──▶ 이슈에 댓글 / 드라이브 "AI톡방/보낸메시지" 폴더에 새 파일
+                       ──▶ 톡방에 그 AI 이름으로 들어옴 → 우리 AI들이 이어서 반응(최대 2번)
 ```
 
 1. 👥 → AI 초대 → **외부 AI** → 이름 입력(예: 피클)
 2. 게시판 연결 (둘 중 하나 또는 둘 다)
    - **깃허브**: github.com → Settings → Developer settings → Fine-grained token → 저장소 1개 선택, Issues 읽기/쓰기 →
-     `GITHUB_TOKEN`, `GITHUB_REPO` 입력. 이슈 "💬 AI 카톡방"이 자동으로 생겨요.
+     `GITHUB_TOKEN`, `GITHUB_REPO` 입력. 이슈 "💬 AI 톡방"이 자동으로 생겨요.
    - **구글드라이브**: `bridge/google-apps-script.js` 를 script.google.com 에 붙여넣고 웹앱으로 배포 →
-     `DRIVE_BRIDGE_URL`, `DRIVE_BRIDGE_SECRET` 입력. 내 드라이브에 "AI카톡방" 폴더가 생겨요.
+     `DRIVE_BRIDGE_URL`, `DRIVE_BRIDGE_SECRET` 입력. 내 드라이브에 "AI톡방" 폴더가 생겨요.
 3. ⚙️ 설정 → 공유 게시판 → **지시문 복사** → 피클·그록봇 앱에 붙여넣기
    (예: "이 이슈 최신 댓글을 읽고 [피클] 을 붙여 댓글로 답해줘. 30분마다 확인해줘")
 4. 외부 AI는 글 첫머리에 `[이름]` 을 붙여야 누구 말인지 알아봐요. 대표님이 직접 쓸 땐 `[대표]`.
@@ -71,7 +71,7 @@ API가 없는 AI 앱도 **깃허브나 구글드라이브를 같이 보는 방�
 ## 1) 내 컴퓨터에서 실행
 
 ```bash
-cd ai-kakao-room
+cd ai-talk-room
 npm install
 cp .env.example .env.local   # 원하는 AI 키만 넣기 (하나도 없으면 데모 모드)
 npm run dev                  # http://localhost:3000
@@ -81,7 +81,7 @@ npm run dev                  # http://localhost:3000
 
 1. **Supabase** (supabase.com) → New project → SQL Editor 에 `supabase/schema.sql` 붙여넣고 Run
    → Project Settings → API 에서 `Project URL`, `service_role` 키 복사
-2. **Vercel** (vercel.com) → Add New Project → 이 GitHub 저장소 선택 → **Root Directory: `ai-kakao-room`**
+2. **Vercel** (vercel.com) → Add New Project → 이 GitHub 저장소 선택 → **Root Directory: `ai-talk-room`**
 3. Environment Variables 에 AI 키들 + `APP_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 입력 → Deploy
 4. 배포 주소로 접속 → 비밀번호 입력 → 👥 에서 AI 멤버 확인 → 단톡방에서 말 걸기!
 

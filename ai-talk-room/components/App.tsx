@@ -229,7 +229,7 @@ export default function App() {
   if (!state) {
     return (
       <div className="loading">
-        <div className="loading-dot">💬</div>AI 카톡방 여는 중…
+        <div className="loading-dot">💬</div>AI 톡방 여는 중…
       </div>
     );
   }
@@ -244,7 +244,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-logo">💬</span>
-          <span>AI 카톡방</span>
+          <span>AI 톡방</span>
           {state.demo && <span className="badge-demo">데모 모드</span>}
         </div>
         <div className="topbar-right">
@@ -323,7 +323,7 @@ export default function App() {
 
       <nav className="bottom-nav">
         <button className={mobileTab === "chat" ? "on" : ""} onClick={() => setMobileTab("chat")}>
-          <span>💬</span>카톡방
+          <span>💬</span>톡방
         </button>
         <button className={mobileTab === "list" ? "on" : ""} onClick={() => setMobileTab("list")}>
           <span>📋</span>발행 목록

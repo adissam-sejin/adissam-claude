@@ -70,7 +70,7 @@ export async function kakaoNotify(text: string, link?: string): Promise<{ ok: bo
       object_type: "text",
       text: text.slice(0, 200),
       link: { web_url: url, mobile_web_url: url },
-      button_title: "카톡방 열기",
+      button_title: "톡방 열기",
     };
     const r = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
       method: "POST",

@@ -14,7 +14,7 @@ export default function Login() {
     <main className="login">
       <form onSubmit={submit} className="login-card">
         <div className="login-logo">💬</div>
-        <h1>AI 카톡방</h1>
+        <h1>AI 톡방</h1>
         <p>대표님 전용 입장 비밀번호</p>
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="비밀번호" autoFocus />
         {err && <div className="login-err">{err}</div>}
