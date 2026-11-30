@@ -29,6 +29,7 @@ export interface AppState {
   demo: boolean;
   claude_default: string;
   work: boolean;
+  bridge: { github: boolean; drive: boolean; issue_url: string; last_sync: string | null; last_error: string };
 }
 
 export default function App() {

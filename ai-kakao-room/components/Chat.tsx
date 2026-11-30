@@ -83,8 +83,8 @@ export function Avatar({ sender, members, size }: { sender: Sender; members: Mem
     );
   if (!m)
     return (
-      <div className="avatar" style={{ background: "#adb5bd", ...style }}>
-        🤖
+      <div className="avatar" style={{ background: sender.startsWith("ext:") ? "#868E96" : "#adb5bd", ...style }}>
+        {sender.startsWith("ext:") ? "🔗" : "🤖"}
       </div>
     );
   const p = PROVIDERS[m.provider];
@@ -99,7 +99,7 @@ export function Avatar({ sender, members, size }: { sender: Sender; members: Mem
 function displayName(m: Message, members: Member[]) {
   if (m.sender === "publisher") return "발행봇";
   const mem = memberOf(m.sender, members);
-  const name = mem?.name ?? "나간 AI";
+  const name = mem?.name ?? (m.sender.startsWith("ext:") ? m.sender.slice(4) : "나간 AI");
   return m.role ? `${name} · ${ROLE_LABEL[m.role]}` : name;
 }
 
@@ -230,6 +230,7 @@ export default function Chat(props: Props) {
                     {time(m.created_at)}
                   </span>
                   <div className="bubble yellow">
+                    {m.source && <span className="src-tag">{m.source === "github" ? "깃허브" : "드라이브"}에서</span>}
                     <Linkify text={m.text} />
                   </div>
                 </div>
@@ -287,7 +288,12 @@ export default function Chat(props: Props) {
               <div className={`row other ${sameSender ? "cont" : ""}`}>
                 {sameSender ? <div className="avatar-space" /> : <Avatar sender={m.sender} members={members} />}
                 <div className="col">
-                  {!sameSender && <div className="name">{displayName(m, members)}</div>}
+                  {!sameSender && (
+                    <div className="name">
+                      {displayName(m, members)}
+                      {m.source && <span className="src-tag">{m.source === "github" ? "깃허브" : "드라이브"}에서</span>}
+                    </div>
+                  )}
                   <div className="bubble-line">
                     {content}
                     {!isStreaming && <span className="meta">{time(m.created_at)}</span>}

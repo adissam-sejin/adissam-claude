@@ -119,6 +119,18 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
     defaultPersona: "빠르게 반응하는 오픈소스 AI.",
     signup: "https://console.groq.com/keys",
   },
+  external: {
+    id: "external",
+    free: "공유 게시판으로 참여 (피클·그록봇·ChatGPT 등 각자 앱에서)",
+    label: "외부 AI",
+    company: "공유 게시판(깃허브·구글드라이브)",
+    short: "🔗",
+    color: "#868E96",
+    envKey: "",
+    aliases: [],
+    defaultPersona: "각자 앱에서 일하다가 공유 게시판을 보고 답하는 외부 AI.",
+    signup: "",
+  },
   openrouter: {
     id: "openrouter",
     free: "무료 모델 있음 (:free 모델, 하루 호출 수 제한)",
@@ -134,7 +146,7 @@ export const PROVIDERS: Record<ProviderId, ProviderMeta> = {
   },
 };
 
-export const PROVIDER_ORDER: ProviderId[] = ["anthropic", "gemini", "groq", "openrouter", "openai", "xai", "deepseek", "perplexity"];
+export const PROVIDER_ORDER: ProviderId[] = ["anthropic", "gemini", "groq", "openrouter", "external", "openai", "xai", "deepseek", "perplexity"];
 
 /**
  * 기본 멤버: Claude(유료 API) + 무료로 쓸 수 있는 AI들.

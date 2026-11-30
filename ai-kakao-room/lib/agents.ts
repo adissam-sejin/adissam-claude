@@ -31,6 +31,7 @@ export function speakerName(m: Message, members: Member[]) {
   if (m.sender === "ceo") return "대표님";
   if (m.sender === "system") return "시스템";
   if (m.sender === "publisher") return "발행봇";
+  if (m.sender.startsWith("ext:")) return m.sender.slice(4);
   return members.find((x) => x.id === m.sender)?.name ?? m.sender;
 }
 
@@ -251,7 +252,9 @@ export const ROOM_MODE_LABEL: Record<RoomMode, string> = {
 };
 
 export function chatSystem(me: Member, model: string, members: Member[], mode: RoomMode, s: Settings) {
-  const others = members.filter((m) => m.active && m.id !== me.id).map((m) => `${m.name}(${PROVIDERS[m.provider].company})`);
+  const others = members
+    .filter((m) => m.active && m.id !== me.id)
+    .map((m) => (m.provider === "external" ? `${m.name}(외부 AI, 공유 게시판으로 늦게 답함)` : `${m.name}(${PROVIDERS[m.provider].company})`));
   return `너는 "${me.name}"이다. ${PROVIDERS[me.provider].company}가 만든 AI(${model})로서 카카오톡 단톡방에 초대됐다.
 성격/역할: ${me.persona}
 같은 방 멤버: 대표님(사용자), ${others.join(", ")}
@@ -356,7 +359,7 @@ export const demo = {
         `${prevName} 말에 동의하는데, 실행 단계로 쪼개면 더 명확해질 것 같아요. @${other?.name ?? "Claude"} 리스크 쪽은 어떻게 보세요?`,
       ],
       anthropic: [
-        `좋은 출발이에요. 다만 ${prevName}님 안에는 '누구에게' 부분이 빠져 있어요. 타깃을 먼저 좁히면 나머지가 훨씬 쉬워집니다.`,
+        `좋은 출발이에요. 다만 ${prevName.replace(/님$/, "")}님 안에는 '누구에게' 부분이 빠져 있어요. 타깃을 먼저 좁히면 나머지가 훨씬 쉬워집니다.`,
         `한 가지 짚고 싶은 건, 과장된 표현은 오히려 신뢰를 깎는다는 점이에요. 구체적인 숫자 하나가 형용사 열 개보다 강해요.`,
       ],
       gemini: [

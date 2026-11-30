@@ -63,6 +63,11 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
     let n = 2;
     while (members.some((m) => m.name === name)) name = `${base}${n++}`;
     const id = `${p}${Date.now().toString(36)}`;
+    if (p === "external") {
+      const n2 = prompt("외부 AI 이름 (예: 피클, 그록봇)", "피클");
+      if (!n2) return;
+      name = n2.replace(/[@\[\]]/g, "").trim() || name;
+    }
     setMembers([...members, { id, name, provider: p, model: "", persona: PROVIDERS[p].defaultPersona, active: true }]);
     setOpen(id);
     setAdding(false);
@@ -109,9 +114,18 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                       {p.free.startsWith("무료") && <span className="free-tag inline">무료</span>}
                     </div>
                     <div className="mem-sub">
-                      {route === "direct" ? "🟢 연결됨" : route === "openrouter" ? "🟣 OpenRouter 경유" : state.demo ? "⚪ 데모" : `🔴 키 필요 (${p.envKey})`}
-                      {" · "}
-                      {m.model || "자동(최신)"}
+                      {m.provider === "external"
+                        ? state.bridge.github || state.bridge.drive
+                          ? "🔗 공유 게시판으로 참여"
+                          : "🔴 공유 게시판 연결 필요 (⚙️ 설정)"
+                        : route === "direct"
+                          ? "🟢 연결됨"
+                          : route === "openrouter"
+                            ? "🟣 OpenRouter 경유"
+                            : state.demo
+                              ? "⚪ 데모"
+                              : `🔴 키 필요 (${p.envKey})`}
+                      {m.provider !== "external" && ` · ${m.model || "자동(최신)"}`}
                     </div>
                   </div>
                   <label className="auto-toggle" onClick={(e) => e.stopPropagation()}>
@@ -125,15 +139,21 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                       <span>단톡방 이름 (@멘션에 사용)</span>
                       <input value={m.name} onChange={(e) => up(m.id, { name: e.target.value })} />
                     </label>
-                    <label className="field">
-                      <span>모델</span>
-                      <ModelPicker provider={m.provider} value={m.model} onChange={(v) => up(m.id, { model: v })} enabled={!!route} />
-                    </label>
+                    {m.provider !== "external" ? (
+                      <label className="field">
+                        <span>모델</span>
+                        <ModelPicker provider={m.provider} value={m.model} onChange={(v) => up(m.id, { model: v })} enabled={!!route} />
+                      </label>
+                    ) : (
+                      <p className="hint">
+                        이 AI는 자기 앱(피클·그록봇·ChatGPT 등)에서 공유 게시판을 읽고 답을 남겨요. 게시판 글 첫머리에 <code>[{m.name}]</code> 을 붙이게 하세요. 시키는 문구는 ⚙️ 설정 → 공유 게시판에서 복사할 수 있어요.
+                      </p>
+                    )}
                     <label className="field">
                       <span>성격 / 역할 (이 AI에게 주는 캐릭터)</span>
                       <textarea value={m.persona} onChange={(e) => up(m.id, { persona: e.target.value })} />
                     </label>
-                    {!route && (
+                    {!route && m.provider !== "external" && (
                       <p className="hint">
                         키 발급:{" "}
                         <a href={p.signup} target="_blank" rel="noreferrer">
@@ -183,7 +203,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
             <label key={r} className="field role-field">
               <span>{ROLE_LABEL[r]}</span>
               <select value={roles[r] ?? ""} onChange={(e) => setRoles({ ...roles, [r]: e.target.value })}>
-                {members.map((m) => (
+                {members.filter((m) => m.provider !== "external").map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name} ({PROVIDERS[m.provider].company})
                   </option>
@@ -191,7 +211,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
               </select>
             </label>
           ))}
-          <p className="hint">지정한 AI의 키가 없으면 연결된 다른 AI가 대신 맡아요.</p>
+          <p className="hint">지정한 AI의 키가 없으면 연결된 다른 AI가 대신 맡아요. 외부 AI는 역할을 맡을 수 없어요.</p>
         </div>
         <div className="modal-foot">
           <button className="btn-approve" onClick={save}>

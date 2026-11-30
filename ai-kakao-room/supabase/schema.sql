@@ -27,6 +27,7 @@ create table if not exists messages (
   role text,
   post_id uuid references posts(id) on delete set null,
   state text,
+  source text,
   created_at timestamptz not null default now()
 );
 create index if not exists messages_created_idx on messages(created_at);
@@ -44,6 +45,7 @@ create table if not exists locks (
 
 -- 예전 버전에서 업그레이드하는 경우
 alter table messages add column if not exists role text;
+alter table messages add column if not exists source text;
 
 -- 서버(service_role 키)만 접근하도록 RLS 켜고 정책은 만들지 않습니다.
 alter table posts enable row level security;

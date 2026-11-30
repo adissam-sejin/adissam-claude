@@ -48,7 +48,7 @@ export type Sender = string;
 /** 콘텐츠 작업에서 AI가 맡는 역할 */
 export type Role = "pm" | "writer" | "reviewer" | "designer" | "publisher";
 
-export type ProviderId = "openai" | "anthropic" | "gemini" | "xai" | "deepseek" | "perplexity" | "groq" | "openrouter";
+export type ProviderId = "openai" | "anthropic" | "gemini" | "xai" | "deepseek" | "perplexity" | "groq" | "openrouter" | "external";
 
 /** 단톡방에 초대된 AI */
 export interface Member {
@@ -74,7 +74,19 @@ export interface Message {
   post_id: string | null;
   /** 대표 메시지 처리 상태: pending → processing → done */
   state: "pending" | "processing" | "done" | null;
+  /** 공유 게시판(깃허브/드라이브)에서 들어온 메시지면 그 출처 */
+  source?: "github" | "drive" | null;
   created_at: string;
+}
+
+/** 공유 게시판 동기화 상태 */
+export interface BridgeState {
+  github_issue?: number;
+  github_pushed_until?: string;
+  github_last_comment?: number;
+  drive_pushed_until?: string;
+  last_sync?: string;
+  last_error?: string;
 }
 
 export interface Settings {
@@ -86,6 +98,7 @@ export interface Settings {
   members?: Member[];
   roles?: Partial<Record<Role, string>>;
   max_turns?: number;
+  bridge?: BridgeState;
   room_mode?: RoomMode;
   kakao_access_token?: string;
   kakao_refresh_token?: string;

@@ -21,6 +21,7 @@ import {
   writerUser,
 } from "./agents";
 import { kakaoNotify } from "./kakao";
+import { syncBridges } from "./bridge";
 import { isDemo, jsonCall, resolveModel, routeOf, streamText } from "./llm";
 import { DEFAULT_ROLES, membersOf, mentionedMembers } from "./providers";
 import { publish } from "./publish";
@@ -88,6 +89,7 @@ export function emptyPost(platform: Platform, title: string, brief: string): Pos
 
 // ───────────── 멤버 / 역할 ─────────────
 function usable(m: Member) {
+  if (m.provider === "external") return false; // 외부 AI는 차례 없이 게시판으로 답한다
   return m.active && (isDemo() || !!routeOf(m.provider));
 }
 
@@ -117,7 +119,7 @@ export function planChat(messages: Message[], s: Settings): ChatPlan | null {
   let anchorIdx = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if ((m.sender === "ceo" && m.kind === "text") || m.kind === "continue" || m.kind === "stop") {
+    if ((m.sender === "ceo" && m.kind === "text") || m.kind === "continue" || m.kind === "stop" || (m.source && m.kind === "text")) {
       anchorIdx = i;
       break;
     }
@@ -131,8 +133,11 @@ export function planChat(messages: Message[], s: Settings): ChatPlan | null {
   const replies = after.filter((m) => ids.has(m.sender) && !m.role && m.kind === "text");
 
   // 대표님이 특정 AI를 불렀으면 그 AI들만 한 번씩 답한다
-  const called = anchor.sender === "ceo" ? mentionedMembers(anchor.text, members) : [];
-  const budget = called.length ? called.length : Math.max(1, Math.min(s.max_turns ?? 6, 30));
+  const fromBoard = !!anchor.source && anchor.sender !== "ceo";
+  const called = anchor.sender === "ceo" || fromBoard ? mentionedMembers(anchor.text, members) : [];
+  // 외부 AI(게시판)가 말하면 우리 AI들은 2번만 반응 (무한 핑퐁 방지)
+  const maxTurns = Math.max(1, Math.min(s.max_turns ?? 6, 30));
+  const budget = called.length ? called.length : fromBoard ? Math.min(2, maxTurns) : maxTurns;
   if (replies.length >= budget) return null;
   const left = budget - replies.length;
   const spoken = new Set(replies.map((r) => r.sender));
@@ -186,6 +191,7 @@ async function recoverStale(posts: Post[], messages: Message[]) {
  */
 export async function runStep(emit: Emit): Promise<void> {
   const s = store();
+  await syncBridges().catch(() => undefined); // 공유 게시판 동기화 (10초에 한 번)
   const [posts, messages, settings] = await Promise.all([s.listPosts(), s.listMessages(200), s.getSettings()]);
   await recoverStale(posts, messages);
   const oldest = (st: PostStatus, extra?: (p: Post) => boolean) =>

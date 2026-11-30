@@ -10,6 +10,7 @@ type Route = "direct" | "openrouter";
 
 /** 이 회사 AI를 부를 수 있는지: 자체 키 → direct, 없으면 OpenRouter 키로 우회 */
 export function routeOf(p: ProviderId): Route | null {
+  if (p === "external") return null; // 외부 AI는 공유 게시판으로만 참여
   if (process.env[PROVIDERS[p].envKey]) return "direct";
   if (p === "anthropic") {
     return process.env.ANTHROPIC_AUTH_TOKEN ? "direct" : null; // Claude 는 공식 SDK로만 호출
@@ -28,7 +29,7 @@ export function availability(): Record<ProviderId, Route | null> {
 
 /** 키가 하나도 없으면 데모 모드(가짜 응답) */
 export function isDemo() {
-  return Object.values(availability()).every((r) => r === null);
+  return (Object.entries(availability()) as [ProviderId, Route | null][]).every(([p, r]) => p === "external" || r === null);
 }
 
 // ───────────── 클라이언트 ─────────────

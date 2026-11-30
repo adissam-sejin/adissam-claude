@@ -264,3 +264,7 @@ a { color: inherit; }
 }
 .free-tag { color: #087f5b !important; font-weight: 700; }
 .free-tag.inline { font-size: 11px; background: #e6fcf5; padding: 1px 6px; border-radius: 99px; margin-left: 4px; }
+.src-tag { display: inline-block; font-size: 10.5px; background: rgba(0,0,0,.08); color: #495057; border-radius: 99px; padding: 1px 6px; margin-left: 5px; font-weight: 700; vertical-align: 1px; }
+.bubble.yellow .src-tag { margin: 0 6px 0 0; }
+.bridge-box { background: var(--card); border-radius: 12px; padding: 10px 12px; margin: 6px 0 4px; }
+.err-text { color: #c92a2a; }

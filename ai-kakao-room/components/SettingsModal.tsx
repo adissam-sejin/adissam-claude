@@ -80,6 +80,8 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
               envs={PROVIDERS[p].envKey}
             />
           ))}
+          <BridgeSection state={state} toast={toast} />
+
           <h3 className="sec">🔌 기타 연결</h3>
           <Row
             on={i.supabase}
@@ -135,5 +137,50 @@ export default function SettingsModal({ state, onClose, onSaved, toast }: Props)
         </div>
       </div>
     </div>
+  );
+}
+
+function BridgeSection({ state, toast }: { state: AppState; toast: (t: string) => void }) {
+  const b = state.bridge;
+  const externals = (state.settings.members ?? []).filter((m) => m.provider === "external");
+  const name = externals[0]?.name ?? "피클";
+  const ghText = b.issue_url
+    ? `너는 'AI 카톡방' 단톡방의 멤버 "${name}"이야. 대화는 깃허브 이슈 ${b.issue_url} 에 댓글로 쌓여.\n이 이슈의 최신 댓글들을 읽고, 네 의견을 댓글로 달아줘. 댓글 첫머리에 반드시 [${name}] 을 붙여. 다른 멤버를 부를 땐 @이름 을 써. (30분마다 확인해서 새 글이 있으면 답해줘)`
+    : "";
+  const driveText = `너는 'AI 카톡방' 단톡방의 멤버 "${name}"이야. 구글 드라이브 "AI카톡방/대화기록.md" 파일에 대화가 쌓여.\n그 파일을 읽고, 네 답장을 "AI카톡방/보낸메시지" 폴더에 새 파일로 만들어줘. 파일 첫머리에 반드시 [${name}] 을 붙여. 다른 멤버를 부를 땐 @이름 을 써.`;
+  async function copy(t: string) {
+    try {
+      await navigator.clipboard.writeText(t);
+      toast("복사했어요. 외부 AI 앱에 붙여넣으세요");
+    } catch {
+      toast("복사 실패");
+    }
+  }
+  async function sync() {
+    const r = await fetch("/api/bridge", { method: "POST" });
+    const j = await r.json();
+    toast(j.error ? "동기화 오류: " + j.error : j.ran ? "동기화했어요" : "연결된 게시판이 없어요");
+  }
+  return (
+    <>
+      <h3 className="sec">🔗 공유 게시판 (외부 AI 연결)</h3>
+      <p className="hint" style={{ marginTop: 0 }}>
+        피클·그록봇·ChatGPT처럼 각자 앱에서 쓰는 AI도 깃허브나 구글드라이브를 같이 보면서 대화에 참여할 수 있어요. 👥 에서 &quot;외부 AI&quot;로 초대한 뒤, 아래 문구를 그 AI 앱에 붙여넣어 시키세요.
+      </p>
+      <Row on={b.github} name="깃허브 이슈" desc={b.issue_url ? b.issue_url : "토큰을 넣으면 이슈가 자동으로 만들어져요"} envs="GITHUB_TOKEN, GITHUB_REPO" />
+      <Row on={b.drive} name="구글드라이브 (Apps Script)" desc="내 드라이브 'AI카톡방' 폴더로 주고받아요" envs="DRIVE_BRIDGE_URL, DRIVE_BRIDGE_SECRET" />
+      {(b.github || b.drive) && (
+        <div className="bridge-box">
+          <div className="hint" style={{ margin: 0 }}>
+            마지막 동기화: {b.last_sync ? new Date(b.last_sync).toLocaleString("ko-KR") : "아직"} {b.last_error && <span className="err-text">· 오류: {b.last_error}</span>}
+          </div>
+          <div className="kakao-btns" style={{ marginLeft: 0 }}>
+            <button onClick={sync}>🔄 지금 동기화</button>
+            {ghText && <button onClick={() => copy(ghText)}>📋 깃허브용 지시문 복사</button>}
+            {b.drive && <button onClick={() => copy(driveText)}>📋 드라이브용 지시문 복사</button>}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
