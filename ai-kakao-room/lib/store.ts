@@ -33,6 +33,9 @@ export function now() {
 }
 
 // ───────────────────────── Supabase ─────────────────────────
+/** 다른 앱과 같은 DB를 쓸 때 표 이름이 겹치지 않도록 접두어 (예: "akr_") */
+const P = process.env.SUPABASE_TABLE_PREFIX || "";
+const T = { posts: P + "posts", messages: P + "messages", settings: P + "settings", locks: P + "locks" };
 class SupabaseStore implements Store {
   kind = "supabase" as const;
   constructor(private db: SupabaseClient) {}
@@ -42,55 +45,55 @@ class SupabaseStore implements Store {
     return res.data;
   }
   async listPosts() {
-    return this.ok(await this.db.from("posts").select("*").order("created_at", { ascending: false })) as Post[];
+    return this.ok(await this.db.from(T.posts).select("*").order("created_at", { ascending: false })) as Post[];
   }
   async getPost(id: string) {
-    const r = this.ok(await this.db.from("posts").select("*").eq("id", id).maybeSingle());
+    const r = this.ok(await this.db.from(T.posts).select("*").eq("id", id).maybeSingle());
     return (r as Post) ?? null;
   }
   async createPost(p: Post) {
-    return this.ok(await this.db.from("posts").insert(p).select().single()) as Post;
+    return this.ok(await this.db.from(T.posts).insert(p).select().single()) as Post;
   }
   async updatePost(id: string, patch: Partial<Post>, expect?: PostStatus | PostStatus[]) {
-    let q = this.db.from("posts").update({ ...patch, updated_at: now() }).eq("id", id);
+    let q = this.db.from(T.posts).update({ ...patch, updated_at: now() }).eq("id", id);
     if (expect) q = Array.isArray(expect) ? q.in("status", expect) : q.eq("status", expect);
     const rows = this.ok(await q.select()) as Post[];
     return rows[0] ?? null;
   }
   async deletePost(id: string) {
-    this.ok(await this.db.from("posts").delete().eq("id", id));
+    this.ok(await this.db.from(T.posts).delete().eq("id", id));
   }
   async listMessages(limit = 300) {
     const rows = this.ok(
-      await this.db.from("messages").select("*").order("created_at", { ascending: false }).limit(limit),
+      await this.db.from(T.messages).select("*").order("created_at", { ascending: false }).limit(limit),
     ) as Message[];
     return rows.reverse();
   }
   async addMessage(m: Message) {
-    return this.ok(await this.db.from("messages").insert(m).select().single()) as Message;
+    return this.ok(await this.db.from(T.messages).insert(m).select().single()) as Message;
   }
   async updateMessage(id: string, patch: Partial<Message>, expectState?: Message["state"]) {
-    let q = this.db.from("messages").update(patch).eq("id", id);
+    let q = this.db.from(T.messages).update(patch).eq("id", id);
     if (expectState !== undefined) q = expectState === null ? q.is("state", null) : q.eq("state", expectState);
     const rows = this.ok(await q.select()) as Message[];
     return rows[0] ?? null;
   }
   async getSettings() {
-    const r = this.ok(await this.db.from("settings").select("value").eq("key", "main").maybeSingle()) as
+    const r = this.ok(await this.db.from(T.settings).select("value").eq("key", "main").maybeSingle()) as
       | { value: Settings }
       | null;
     return { ...DEFAULT_SETTINGS, ...(r?.value ?? {}) };
   }
   async saveSettings(patch: Partial<Settings>) {
     const merged = { ...(await this.getSettings()), ...patch };
-    this.ok(await this.db.from("settings").upsert({ key: "main", value: merged }));
+    this.ok(await this.db.from(T.settings).upsert({ key: "main", value: merged }));
     return merged;
   }
   async claimLock(name: string, ms: number) {
-    await this.db.from("locks").upsert({ name, until: new Date(0).toISOString() }, { onConflict: "name", ignoreDuplicates: true });
+    await this.db.from(T.locks).upsert({ name, until: new Date(0).toISOString() }, { onConflict: "name", ignoreDuplicates: true });
     const rows = this.ok(
       await this.db
-        .from("locks")
+        .from(T.locks)
         .update({ until: new Date(Date.now() + ms).toISOString() })
         .eq("name", name)
         .lt("until", now())
@@ -99,7 +102,7 @@ class SupabaseStore implements Store {
     return rows.length > 0;
   }
   async releaseLock(name: string) {
-    await this.db.from("locks").update({ until: new Date(0).toISOString() }).eq("name", name);
+    await this.db.from(T.locks).update({ until: new Date(0).toISOString() }).eq("name", name);
   }
 }
 
