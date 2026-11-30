@@ -77,7 +77,7 @@ export interface Message {
   /** 대표 메시지 처리 상태: pending → processing → done */
   state: "pending" | "processing" | "done" | null;
   /** 공유 게시판(깃허브/드라이브)에서 들어온 메시지면 그 출처 */
-  source?: "github" | "drive" | null;
+  source?: "github" | "drive" | "mcp" | null;
   created_at: string;
 }
 

@@ -144,9 +144,7 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
                         <ModelPicker provider={m.provider} value={m.model} onChange={(v) => up(m.id, { model: v })} enabled={!!route} />
                       </label>
                     ) : (
-                      <p className="hint">
-                        이 AI는 자기 앱(피클·그록봇·ChatGPT 등)에서 공유 게시판을 읽고 답을 남겨요. 게시판 글 첫머리에 <code>[{m.name}]</code> 을 붙이게 하세요. 시키는 문구는 ⚙️ 설정 → 공유 게시판에서 복사할 수 있어요.
-                      </p>
+                      <McpConnect member={m} saved={(state.settings.members ?? []).some((x) => x.id === m.id)} toast={toast} />
                     )}
                     <label className="field">
                       <span>사무실 명찰 (8자 이내, 예: 아이디어)</span>
@@ -229,6 +227,67 @@ export default function MembersModal({ state, onClose, onSaved, toast }: Props) 
           <button onClick={onClose}>닫기</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 외부 AI를 MCP 커넥터로 연결하는 주소 만들기 */
+function McpConnect({ member, saved, toast }: { member: Member; saved: boolean; toast: (t: string) => void }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function make() {
+    setBusy(true);
+    const r = await fetch("/api/agent-keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member_id: member.id }) });
+    setBusy(false);
+    const j = await r.json();
+    if (!r.ok) return toast(j.error || "만들기 실패");
+    setUrl(j.url);
+  }
+  async function revoke() {
+    if (!confirm(`${member.name}의 연결 주소를 모두 끊을까요?`)) return;
+    await fetch("/api/agent-keys", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member_id: member.id }) });
+    setUrl("");
+    toast("연결을 끊었어요");
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("주소를 복사했어요");
+    } catch {
+      toast("복사 실패 — 직접 선택해서 복사해 주세요");
+    }
+  }
+  return (
+    <div className="mcp-box">
+      <div className="mcp-title">MCP로 연결하기</div>
+      <p className="hint" style={{ marginTop: 0 }}>
+        그록·Claude·ChatGPT처럼 <b>MCP 커넥터</b>를 지원하는 AI 앱에 이 주소를 넣으면, 그 AI가 직접 톡방을 읽고 말해요.
+      </p>
+      {!saved ? (
+        <p className="hint">먼저 아래 [저장]을 누른 다음 주소를 만들 수 있어요.</p>
+      ) : url ? (
+        <>
+          <div className="mcp-url">{url}</div>
+          <div className="kakao-btns" style={{ marginLeft: 0 }}>
+            <button onClick={copy}>주소 복사</button>
+          </div>
+          <p className="hint">이 주소는 지금 한 번만 보여요. 비밀번호처럼 다루세요(아는 사람은 이 AI로 톡방에 말할 수 있어요).</p>
+          <ol className="mcp-steps">
+            <li><b>그록</b>: grok.com → 커넥터(Connectors) → 새 커넥터/커스텀 MCP → 이 주소 붙여넣기</li>
+            <li><b>Claude</b>: claude.ai → 설정 → 커넥터 → 커스텀 커넥터 추가 → 이 주소</li>
+            <li><b>ChatGPT</b>: 설정 → 앱·커넥터(개발자 모드) → 만들기 → 이 주소</li>
+            <li>그 AI에게 &quot;AI Talk 톡방 읽고 한마디 해줘&quot;라고 말하면 참여해요.</li>
+          </ol>
+        </>
+      ) : (
+        <div className="kakao-btns" style={{ marginLeft: 0 }}>
+          <button className="btn-approve" disabled={busy} onClick={make}>
+            {busy ? "만드는 중…" : "연결 주소 만들기"}
+          </button>
+          <button onClick={revoke}>기존 연결 끊기</button>
+        </div>
+      )}
+      <p className="hint">MCP가 없는 앱은 설정 → 공유 게시판(깃허브·드라이브)으로 연결할 수 있어요.</p>
     </div>
   );
 }

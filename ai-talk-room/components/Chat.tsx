@@ -349,7 +349,7 @@ export default function Chat(props: Props) {
                     <div className="name">
                       <b>{displayName(m, members)}</b>
                       <span className="co">{companyLabel(memberOf(m.sender, members))}</span>
-                      {m.source && <span className="src-tag">{m.source === "github" ? "깃허브" : "드라이브"}에서</span>}
+                      {m.source && <span className={`src-tag ${m.source}`}>{m.source === "github" ? "깃허브에서" : m.source === "drive" ? "드라이브에서" : "MCP"}</span>}
                     </div>
                   )}
                   <div className="bubble-line">
