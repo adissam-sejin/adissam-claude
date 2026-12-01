@@ -1,0 +1,10 @@
+node_modules
+.next
+.data
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+# pdf.js 는 npm install 때 node_modules 에서 복사됩니다 (scripts/copy-pdfjs.mjs)
+public/pdfjs
