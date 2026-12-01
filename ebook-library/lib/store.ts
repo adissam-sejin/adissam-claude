@@ -113,7 +113,8 @@ const DB_FILE = path.join(DATA_DIR, "db.json");
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const summary = (b: BookDetail): BookSummary => {
   const { pages, thumbs: _thumbs, ...rest } = b;
-  return { ...rest, page_count: pages.length };
+  // 예전에 저장된 책에는 없는 값일 수 있어 기본값을 채움
+  return { ...rest, preview_pages: rest.preview_pages ?? 0, link_url: rest.link_url ?? "", page_count: pages.length };
 };
 const bySort = <T extends { sort: number; created_at: string }>(a: T, b: T) => a.sort - b.sort || a.created_at.localeCompare(b.created_at);
 
@@ -159,7 +160,11 @@ class FileStore implements Store {
     const b = db.books.find((x) => x.id === id);
     if (!b) return null;
     const lib = db.libraries.find((l) => l.id === b.library_id && !l.hidden);
-    return { book: { ...b, page_count: b.pages.length }, library: lib ? { id: lib.id, name: lib.name } : null };
+    const cut = b.preview_pages > 0 && b.preview_pages < b.pages.length ? b.preview_pages : b.pages.length;
+    return {
+      book: { ...b, pages: b.pages.slice(0, cut), thumbs: b.thumbs.slice(0, cut), page_count: b.pages.length },
+      library: lib ? { id: lib.id, name: lib.name } : null,
+    };
   }
   setup(token: string) {
     return this.mutate((db) => {
@@ -215,6 +220,8 @@ class FileStore implements Store {
             page_h: 0,
             page_count: 0,
             hidden: false,
+            preview_pages: 0,
+            link_url: "",
             sort: Math.max(0, ...db.books.map((b) => b.sort)) + 1,
             created_at: now,
             updated_at: now,

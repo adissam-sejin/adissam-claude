@@ -126,6 +126,8 @@ async function send(target: UploadTarget, path: string, blob: Blob) {
 }
 
 const ver = () => Math.random().toString(36).slice(2, 8);
+/** 짐작할 수 없는 꼬리표 — 미리보기 책에서 공개하지 않은 쪽의 주소를 맞힐 수 없게 */
+const secret = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => (b % 36).toString(36)).join("");
 
 /** 책 한 권을 쪽 그림으로 바꿔 올리고, 저장할 경로들을 돌려줍니다 */
 export async function importBook(kind: "pdf" | "images", files: File[], bookId: string, api: Api, onProgress: (done: number, total: number) => void): Promise<Imported> {
@@ -137,7 +139,7 @@ export async function importBook(kind: "pdf" | "images", files: File[], bookId: 
     onProgress(0, n);
     const ext = useWebp() ? "webp" : "jpg";
     const v = ver();
-    const name = (k: string, i: number) => `books/${bookId}/${v}-${k}${String(i + 1).padStart(3, "0")}.${ext}`;
+    const name = (k: string, i: number) => `books/${bookId}/${v}-${k}${String(i + 1).padStart(3, "0")}-${secret()}.${ext}`;
     const out: Imported = {
       pages: Array.from({ length: n }, (_, i) => name("p", i)),
       thumbs: Array.from({ length: n }, (_, i) => name("t", i)),

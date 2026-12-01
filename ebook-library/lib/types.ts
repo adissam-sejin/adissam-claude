@@ -24,12 +24,16 @@ export interface BookSummary {
   page_count: number;
   /** true 면 책장에는 안 보이고 링크로만 열림 */
   hidden: boolean;
+  /** 공개 범위: 0 이면 전체 공개, 1 이상이면 처음 그만큼만 보여줌(미리보기) */
+  preview_pages: number;
+  /** 구매·문의 등 바깥 링크 (없으면 빈 글자) */
+  link_url: string;
   sort: number;
   created_at: string;
   updated_at: string;
 }
 
-/** 책 한 권 전체 (페이지 그림 경로 포함) */
+/** 책 한 권 (페이지 그림 경로 포함). 미리보기 책은 공개된 쪽까지만 들어 있고, page_count 는 전체 쪽수 */
 export interface BookDetail extends BookSummary {
   pages: string[];
   thumbs: string[];

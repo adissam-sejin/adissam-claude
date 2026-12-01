@@ -31,6 +31,8 @@ function clean(action: string, p: Record<string, unknown>): Record<string, unkno
       if ("author" in p) out.author = str(p.author, 80);
       if ("description" in p) out.description = str(p.description, 1000);
       if ("hidden" in p) out.hidden = !!p.hidden;
+      if ("preview_pages" in p) out.preview_pages = Math.min(500, Math.max(0, Math.round(Number(p.preview_pages)) || 0));
+      if ("link_url" in p) out.link_url = /^https?:\/\/[^\s]+$/i.test(String(p.link_url).trim()) ? String(p.link_url).trim().slice(0, 500) : "";
       if ("cover" in p) out.cover = PATH_RE.test(String(p.cover)) ? p.cover : "";
       if ("pages" in p) {
         out.pages = paths(p.pages);

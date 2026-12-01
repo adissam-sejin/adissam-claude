@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Shelf } from "@/components/Shelf";
-import { SiteFoot, SiteHeader } from "@/components/SiteHeader";
+import { BookGrid } from "@/components/Shelf";
+import { authorsOf, SiteFoot, SiteHeader } from "@/components/SiteHeader";
 import { getState, store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -24,16 +24,14 @@ export default async function LibraryPage({ params }: Props) {
   const books = st.books.filter((b) => b.library_id === lib.id);
   return (
     <div className="site">
-      <SiteHeader settings={st.settings} libraries={st.libraries} current={lib.id} />
-      <main className="wrap site-main">
-        <section className="lib">
-          <div className="lib-head">
-            <h1>{lib.name}</h1>
-            <span className="lib-count">{books.length}권</span>
-          </div>
-          {lib.description ? <p className="lib-desc">{lib.description}</p> : null}
-          <Shelf books={books} base={store().filesBase} empty="이 책장에는 아직 책이 없어요." />
-        </section>
+      <SiteHeader settings={st.settings} libraries={st.libraries} current={lib.id} hasAuthors={authorsOf(st.books).length > 0} />
+      <main className="wrap main">
+        <div className="page-head">
+          <h1>{lib.name}</h1>
+          <span className="sec-count">{books.length}</span>
+          {lib.description ? <p>{lib.description}</p> : null}
+        </div>
+        <BookGrid books={books} base={store().filesBase} empty="이 책장에는 아직 책이 없어요." />
       </main>
       <SiteFoot settings={st.settings} />
     </div>

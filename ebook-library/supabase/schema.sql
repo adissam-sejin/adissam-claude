@@ -27,6 +27,9 @@ create table if not exists ebk_books (
   updated_at timestamptz not null default now()
 );
 create index if not exists ebk_books_library_idx on ebk_books(library_id);
+-- 공개 범위(0 = 전체, 1 이상 = 처음 그만큼만)와 구매·문의 링크
+alter table ebk_books add column if not exists preview_pages int not null default 0;
+alter table ebk_books add column if not exists link_url text not null default '';
 
 create table if not exists ebk_settings (
   key text primary key,
@@ -50,6 +53,15 @@ language sql immutable set search_path = public as $$
   select (to_jsonb(b) - 'pages' - 'thumbs') || jsonb_build_object('page_count', jsonb_array_length(b.pages));
 $$;
 revoke all on function ebk_book_summary(ebk_books) from public;
+
+-- 배열의 앞 n 개만 (미리보기 책은 공개한 쪽까지만 내보냄)
+create or replace function ebk_head(arr jsonb, n int) returns jsonb
+language sql immutable set search_path = public as $$
+  select case when n > 0 and n < jsonb_array_length(arr)
+    then (select coalesce(jsonb_agg(e order by o), '[]'::jsonb) from jsonb_array_elements(arr) with ordinality as x(e, o) where o <= n)
+    else arr end;
+$$;
+revoke all on function ebk_head(jsonb, int) from public;
 
 create or replace function ebk_api(p_action text, p_token text default '', p_payload jsonb default '{}')
 returns jsonb
@@ -85,7 +97,10 @@ begin
   if p_action = 'book' then
     return (
       select jsonb_build_object(
-        'book', to_jsonb(b) || jsonb_build_object('page_count', jsonb_array_length(b.pages)),
+        'book', to_jsonb(b) || jsonb_build_object(
+          'page_count', jsonb_array_length(b.pages),
+          'pages', ebk_head(b.pages, b.preview_pages),
+          'thumbs', ebk_head(b.thumbs, b.preview_pages)),
         'library', (select jsonb_build_object('id', l.id, 'name', l.name) from ebk_libraries l where l.id = b.library_id and not l.hidden)
       )
       from ebk_books b where b.id = (p_payload->>'id')::uuid
@@ -148,13 +163,15 @@ begin
     v_new := coalesce(v_old, jsonb_build_object(
         'library_id', null, 'title', '', 'author', '', 'description', '', 'cover', '',
         'pages', '[]'::jsonb, 'thumbs', '[]'::jsonb, 'page_w', 0, 'page_h', 0, 'hidden', false, 'created_at', now(),
+        'preview_pages', 0, 'link_url', '',
         'sort', (select coalesce(max(sort), 0) + 1 from ebk_books)))
       || p_payload || jsonb_build_object('updated_at', now());
     insert into ebk_books select * from jsonb_populate_record(null::ebk_books, v_new)
       on conflict (id) do update set
         library_id = excluded.library_id, title = excluded.title, author = excluded.author, description = excluded.description,
         cover = excluded.cover, pages = excluded.pages, thumbs = excluded.thumbs, page_w = excluded.page_w, page_h = excluded.page_h,
-        hidden = excluded.hidden, sort = excluded.sort, updated_at = excluded.updated_at;
+        hidden = excluded.hidden, sort = excluded.sort, updated_at = excluded.updated_at,
+        preview_pages = excluded.preview_pages, link_url = excluded.link_url;
     -- 파일을 바꿨다면 더 이상 안 쓰는 그림 경로를 돌려줍니다 (앱이 지움)
     select coalesce(jsonb_agg(x.p), '[]'::jsonb) into v_removed from (
       select jsonb_array_elements_text(coalesce(v_old->'pages', '[]'::jsonb) || coalesce(v_old->'thumbs', '[]'::jsonb) || jsonb_build_array(coalesce(v_old->>'cover', ''))) as p

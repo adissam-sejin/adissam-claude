@@ -28,8 +28,24 @@ interface Task {
   kind: "pdf" | "images";
   files: File[];
   bookId: string;
-  /** 새 책일 때만: 제목과 넣을 책장 */
-  create?: { title: string; library_id: string | null };
+  /** 새 책일 때만: 올리기 전에 정한 책 정보 */
+  create?: BookInfo;
+}
+/** 올리기 전에 정하는 책 정보 */
+interface BookInfo {
+  title: string;
+  author: string;
+  description: string;
+  library_id: string | null;
+  /** 0 = 전체 공개, 1 이상 = 처음 그만큼만 */
+  preview_pages: number;
+}
+/** 고른 파일 묶음 — 책 정보를 물어본 뒤 올립니다 */
+interface Pending {
+  kind: "pdf" | "images";
+  files: File[];
+  name: string;
+  title: string;
 }
 
 const ALL = "all";
@@ -97,6 +113,7 @@ function Desk({ onLogout }: { onLogout: () => void }) {
   const [editBook, setEditBook] = useState<BookSummary | null>(null);
   const [editLib, setEditLib] = useState<Library | "new" | null>(null);
   const [settings, setSettings] = useState(false);
+  const [pending, setPending] = useState<Pending[]>([]);
 
   const api: Api = useCallback(
     async (action, payload = {}) => {
@@ -158,17 +175,18 @@ function Desk({ onLogout }: { onLogout: () => void }) {
   };
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list);
-    const library_id = sel === ALL || sel === LOOSE ? null : sel;
     const pdfs = files.filter(isPdf);
     const images = files.filter(isImage);
     if (!pdfs.length && !images.length) return setErr("PDF 또는 그림(JPG·PNG) 파일을 올려 주세요");
     setErr("");
-    for (const f of pdfs) enqueue({ kind: "pdf", files: [f], bookId: crypto.randomUUID(), create: { title: baseName(f.name), library_id } }, f.name);
+    // 바로 올리지 않고, 책마다 제목·지은이·공개 범위를 먼저 묻습니다
+    const next: Pending[] = pdfs.map((f) => ({ kind: "pdf", files: [f], name: f.name, title: baseName(f.name) }));
     if (images.length) {
       const first = [...images].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))[0];
       const title = baseName(first.name).replace(/[\s\-_.]*\d+$/, "") || baseName(first.name);
-      enqueue({ kind: "images", files: images, bookId: crypto.randomUUID(), create: { title, library_id } }, `${title} (그림 ${images.length}장)`);
+      next.push({ kind: "images", files: images, name: `그림 ${images.length}장`, title });
     }
+    setPending((p) => [...p, ...next]);
   };
   const busyUpload = jobs.some((j) => j.status === "wait" || j.status === "run");
   useEffect(() => {
@@ -313,6 +331,7 @@ function Desk({ onLogout }: { onLogout: () => void }) {
           >
             <b>{lib ? `"${lib.name}" 책장에 책 올리기` : "책 올리기"}</b>
             <span>PDF 파일을 여기로 끌어다 놓거나, 눌러서 고르세요. PDF 하나가 책 한 권이 됩니다.</span>
+            <span>한 페이지씩 들어 있는 PDF(펼침면이 아닌 낱쪽)로 올리면, 볼 때는 자동으로 두 쪽씩 펼쳐집니다.</span>
             <span>그림(JPG·PNG) 여러 장을 한꺼번에 올리면 파일 이름 순서대로 한 권이 돼요.</span>
             <input
               type="file"
@@ -356,11 +375,15 @@ function Desk({ onLogout }: { onLogout: () => void }) {
               {books.map((b, i) => (
                 <div key={b.id} className="adm-book">
                   <Link className="thumb" href={`/book/${b.id}`} target="_blank" title="새 창에서 열어 보기">
-                    <Cover book={b} base={data.files_base} />
+                    <Cover book={b} base={data.files_base} fit={0.95} />
                   </Link>
                   <b>{b.title}</b>
                   <small>
-                    {b.page_count}쪽{b.hidden && <i className="off">숨김</i>}
+                    <span>{b.author || "지은이 없음"}</span>
+                  </small>
+                  <small>
+                    {b.page_count}쪽{b.preview_pages > 0 && b.preview_pages < b.page_count && <i className="off">미리보기 {b.preview_pages}쪽</i>}
+                    {b.hidden && <i className="off">숨김</i>}
                     {sel === ALL && b.library_id && <span>· {libs.find((l) => l.id === b.library_id)?.name}</span>}
                   </small>
                   <div className="row">
@@ -381,6 +404,21 @@ function Desk({ onLogout }: { onLogout: () => void }) {
         </main>
       </div>
 
+      {pending.length > 0 && (
+        <UploadModal
+          key={pending[0].name + pending.length}
+          item={pending[0]}
+          more={pending.length - 1}
+          libs={libs}
+          defaultLibrary={sel === ALL || sel === LOOSE ? "" : sel}
+          onSkip={() => setPending((p) => p.slice(1))}
+          onStart={(info) => {
+            const item = pending[0];
+            enqueue({ kind: item.kind, files: item.files, bookId: crypto.randomUUID(), create: info }, `${info.title} (${item.name})`);
+            setPending((p) => p.slice(1));
+          }}
+        />
+      )}
       {editLib && (
         <LibraryModal
           lib={editLib === "new" ? null : editLib}
@@ -471,6 +509,110 @@ function useSaving() {
   return { busy, err, run };
 }
 
+/** 공개 범위 고르기: 책 전체 / 처음 몇 쪽까지만 */
+function RangeField({ value, onChange, total }: { value: number; onChange: (n: number) => void; total?: number }) {
+  const [count, setCount] = useState(value > 0 ? value : 10);
+  const limited = value > 0;
+  const set = (n: number) => {
+    const v = Math.max(1, Math.min(total ? Math.max(1, total - 1) : 500, Math.round(n) || 1));
+    setCount(v);
+    onChange(v);
+  };
+  return (
+    <fieldset className="range">
+      <legend>공개 범위</legend>
+      <label className={limited ? "" : "on"}>
+        <input type="radio" checked={!limited} onChange={() => onChange(0)} />
+        <span>
+          <b>책 전체 공개</b>
+          <small>처음부터 끝까지 누구나 넘겨 볼 수 있어요.</small>
+        </span>
+      </label>
+      <label className={limited ? "on" : ""}>
+        <input type="radio" checked={limited} onChange={() => set(count)} />
+        <span>
+          <b>
+            처음{" "}
+            <input type="number" min={1} max={total ? Math.max(1, total - 1) : 500} value={count} onChange={(e) => set(Number(e.target.value))} onFocus={() => set(count)} aria-label="공개할 쪽 수" />
+            쪽까지만 공개 (미리보기)
+          </b>
+          <small>그 뒤는 "미리보기는 여기까지" 안내가 나오고, 나머지 쪽은 볼 수 없어요.{total ? ` 이 책은 모두 ${total}쪽입니다.` : ""}</small>
+        </span>
+      </label>
+    </fieldset>
+  );
+}
+
+function UploadModal({
+  item,
+  more,
+  libs,
+  defaultLibrary,
+  onSkip,
+  onStart,
+}: {
+  item: Pending;
+  more: number;
+  libs: Library[];
+  defaultLibrary: string;
+  onSkip: () => void;
+  onStart: (info: BookInfo) => void;
+}) {
+  const [title, setTitle] = useState(item.title);
+  const [author, setAuthor] = useState("");
+  const [description, setDescription] = useState("");
+  const [libraryId, setLibraryId] = useState(defaultLibrary);
+  const [preview, setPreview] = useState(0);
+  return (
+    <Modal title="책 올리기" onClose={onSkip}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onStart({ title, author, description, library_id: libraryId || null, preview_pages: preview });
+        }}
+      >
+        <p className="hint" style={{ marginBottom: 14 }}>
+          {item.name}
+          {more > 0 ? ` · 이 뒤로 ${more}권 더 있어요` : ""}
+        </p>
+        <label className="field">
+          <span>제목</span>
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required autoFocus />
+        </label>
+        <label className="field">
+          <span>지은이</span>
+          <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={80} placeholder="다른 사람의 책이면 그분 이름" />
+        </label>
+        <RangeField value={preview} onChange={setPreview} />
+        <label className="field">
+          <span>책장</span>
+          <select value={libraryId} onChange={(e) => setLibraryId(e.target.value)}>
+            <option value="">책장 없음</option>
+            {libs.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>소개 (없어도 돼요)</span>
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
+        </label>
+        <div className="modal-actions">
+          <span className="sp" />
+          <button type="button" className="btn" onClick={onSkip}>
+            {more > 0 ? "이 책은 건너뛰기" : "취소"}
+          </button>
+          <button className="btn primary" disabled={!title.trim()}>
+            올리기
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function LibraryModal({ lib, onClose, onSave }: { lib: Library | null; onClose: () => void; onSave: (p: { name: string; description: string; hidden: boolean }) => Promise<void> }) {
   const [name, setName] = useState(lib?.name ?? "");
   const [description, setDescription] = useState(lib?.description ?? "");
@@ -536,13 +678,16 @@ function BookModal({
   const [description, setDescription] = useState(book.description);
   const [libraryId, setLibraryId] = useState(book.library_id ?? "");
   const [hidden, setHidden] = useState(book.hidden);
+  const [preview, setPreview] = useState(book.preview_pages > 0 && book.preview_pages < book.page_count ? book.preview_pages : 0);
+  const [link, setLink] = useState(book.link_url ?? "");
   const [cover, setCover] = useState<File | null>(null);
   const [copied, setCopied] = useState(false);
   const s = useSaving();
 
   const save = () =>
     s.run(async () => {
-      const patch: Record<string, unknown> = { id: book.id, title, author, description, library_id: libraryId || null, hidden };
+      if (link.trim() && !/^https?:\/\//i.test(link.trim())) throw new Error("링크는 https:// 로 시작하는 주소로 적어 주세요");
+      const patch: Record<string, unknown> = { id: book.id, title, author, description, library_id: libraryId || null, hidden, preview_pages: preview, link_url: link.trim() };
       if (cover) patch.cover = await importCover(cover, book.id, api);
       const r = await api("save_book", patch);
       onSaved(r.book as BookSummary);
@@ -573,9 +718,10 @@ function BookModal({
           <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
         </label>
         <label className="field">
-          <span>지은이 (없어도 돼요)</span>
-          <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={80} />
+          <span>지은이</span>
+          <input type="text" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={80} placeholder="다른 사람의 책이면 그분 이름" />
         </label>
+        <RangeField value={preview} onChange={setPreview} total={book.page_count} />
         <label className="field">
           <span>책장</span>
           <select value={libraryId} onChange={(e) => setLibraryId(e.target.value)}>
@@ -590,6 +736,10 @@ function BookModal({
         <label className="field">
           <span>소개 (없어도 돼요)</span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
+        </label>
+        <label className="field">
+          <span>더 알아보기 링크 (구매·문의 주소, 없어도 돼요)</span>
+          <input type="text" value={link} onChange={(e) => setLink(e.target.value)} maxLength={500} placeholder="https://" inputMode="url" />
         </label>
         <label className="check">
           <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
