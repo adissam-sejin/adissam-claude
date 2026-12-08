@@ -86,24 +86,61 @@ ok('응원: 첫 번째는 전달 + 별 1개', ch1.data?.sent === true && ch1.dat
 ok('같은 사람에게 하루 여러 번 눌러도 한 번', ch2.data?.sent === false && ch2.data?.stars === 0)
 ok('자기 자신은 응원 불가', (await errOf(a.c.rpc('cheer', { p_to_user: a.id }))) === 'SELF')
 
-// 강의실: 도장은 듣는 강의·무료특강만, 수료는 관리자 확인
+// 강의실
 const courses = (await a.c.from('courses').select('*')).data
 const paid = courses.find(c => c.kind === 'course'), free = courses.find(c => c.kind === 'free')
-const balBefore = (await a.c.rpc('get_today')).data.balance
-const st = await a.c.rpc('stamp_lecture', { p_course_id: paid.id, p_note: '배운 점' })
-ok('강의 도장은 신청만 되고 별은 아직 없다', st.data?.status === 'requested' && st.data?.stars === 0)
-ok('같은 강의 두 번 신청 불가', (await errOf(a.c.rpc('stamp_lecture', { p_course_id: paid.id }))) === 'ALREADY_STAMPED')
-let cp = (await a.c.rpc('get_building', { p_user_id: a.id })).data.courses.find(c => c.course_id === paid.id)
-ok('확인 전에는 도장이 아니라 "기다리는 중"', cp.pending === true && cp.stamps.length === 0)
-ok('일반 회원은 도장을 확인할 수 없다', (await errOf(a.c.rpc('admin_decide_stamp', { p_id: st.data.stamp_id, p_approve: true }))) === 'NOT_ADMIN')
-ok('관리자가 도장 확인', !(await errOf(adm.c.rpc('admin_decide_stamp', { p_id: st.data.stamp_id, p_approve: true }))))
-cp = (await a.c.rpc('get_building', { p_user_id: a.id })).data.courses.find(c => c.course_id === paid.id)
-ok('확인되면 도장이 찍히고 별 2개', cp.pending === false && cp.stamps.length === 1 && (await a.c.rpc('get_today')).data.balance === balBefore + 2)
-const fr = await a.c.rpc('stamp_lecture', { p_course_id: free.id })
-ok('돌려보내면 신청이 지워져 다시 신청할 수 있다', !(await errOf(adm.c.rpc('admin_decide_stamp', { p_id: fr.data.stamp_id, p_approve: false }))) && !(await errOf(a.c.rpc('stamp_lecture', { p_course_id: free.id }))))
-ok('신청 거두기', !(await errOf(a.c.rpc('cancel_lecture_stamp', { p_course_id: free.id }))) && !(await a.c.rpc('get_building', { p_user_id: a.id })).data.courses.some(c => c.course_id === free.id && c.pending))
-ok('관리자가 여러 명에게 도장 주기', (await adm.c.rpc('admin_grant_stamps', { p_course_id: free.id, p_user_ids: [a.id, b.id] })).data === 2)
-ok('이미 받은 사람은 다시 세지 않는다', (await adm.c.rpc('admin_grant_stamps', { p_course_id: free.id, p_user_ids: [a.id] })).data === 0)
+// 내 강의 · 다시보기 · 라이브 참여 · 자동 수료
+// 검사를 여러 번 돌려도 서로 겹치지 않게, 돌릴 때마다 강의를 새로 만든다.
+const room = (await adm.c.from('courses').insert({ title: `(검사) 다시보기 강의 ${stamp}`, kind: 'course', active: true, reward_item_id: items.find(i => i.name === '수료 트로피').id }).select('*')).data[0]
+const sess = (await adm.c.from('course_sessions').insert(Array.from({ length: 10 }, (_, i) => ({
+  course_id: room.id, no: i + 1, title: `${i + 1}강`, video_url: 'https://youtu.be/dQw4w9WgXcQ', duration_min: 1, body: `${i + 1}강 안내`,
+}))).select('*')).data.sort((x, y) => x.no - y.no)
+ok('관리자가 회차를 넣는다', sess.length === 10)
+ok('회원은 회차 표(다시보기 주소)를 직접 읽을 수 없다', ((await a.c.from('course_sessions').select('*')).data ?? []).length === 0)
+ok('수강생이 아니면 강의실에 들어갈 수 없다', (await errOf(a.c.rpc('get_course_room', { p_course_id: room.id }))) === 'NOT_ENROLLED')
+ok('"들었어요" 올리기', !(await errOf(a.c.rpc('request_enrollment', { p_course_id: room.id }))))
+ok('확인 전에는 기다리는 중이고 강의실은 닫혀 있다', (await a.c.rpc('get_my_courses')).data[0]?.status === 'requested' && (await errOf(a.c.rpc('get_course_room', { p_course_id: room.id }))) === 'NOT_ENROLLED')
+ok('일반 회원은 수강을 확인할 수 없다', (await errOf(a.c.rpc('admin_decide_enrollment', { p_user_id: a.id, p_course_id: room.id, p_approve: true }))) === 'NOT_ADMIN')
+ok('관리자가 수강 확인', !(await errOf(adm.c.rpc('admin_decide_enrollment', { p_user_id: a.id, p_course_id: room.id, p_approve: true }))))
+let rm = (await a.c.rpc('get_course_room', { p_course_id: room.id })).data
+ok('확인되면 강의실이 열리고 회차 10개와 안내 글이 보인다', rm?.sessions.length === 10 && rm.sessions[0].video_url && rm.sessions[0].body === '1강 안내' && rm.sessions[0].need_seconds === 36)
+ok('남의 수강 내역은 볼 수 없다', ((await b.c.from('enrollments').select('*').eq('user_id', a.id)).data ?? []).length === 0)
+const bal0 = (await a.c.rpc('get_today')).data.balance
+let tk = (await a.c.rpc('watch_tick', { p_session_id: sess[1].id, p_seconds: 600 })).data
+ok('재생 시간은 한 번에 조금씩만 쌓인다 (600초를 보내도 20초)', tk.watched_seconds === 20 && tk.replay_done === false)
+tk = (await a.c.rpc('watch_tick', { p_session_id: sess[1].id, p_seconds: 600 })).data
+ok('실제로 흐른 시간보다 많이 쌓을 수 없다', tk.watched_seconds <= 24 && tk.replay_done === false)
+ok('수강생이 아니면 재생 시간이 쌓이지 않는다', (await b.c.rpc('watch_tick', { p_session_id: sess[0].id, p_seconds: 15 })).data?.ignored === true)
+// 기준을 30%로 낮춰 1분짜리 강의를 18초에 인정받게 한 뒤 확인하고, 다시 60%로 돌려놓는다
+await adm.c.from('settings').update({ value: 30 }).eq('key', 'replay_percent')
+tk = (await a.c.rpc('watch_tick', { p_session_id: sess[0].id, p_seconds: 20 })).data
+await adm.c.from('settings').update({ value: 60 }).eq('key', 'replay_percent')
+ok('기준 시간만큼 재생하면 다시보기로 인정되고 도장 + 별 2개', tk.replay_done === true && tk.stamped === true && tk.stars === 2 && tk.balance === bal0 + 2)
+ok('일반 회원은 라이브 참여를 체크할 수 없다', (await errOf(a.c.rpc('admin_set_live', { p_session_id: sess[2].id, p_user_ids: [a.id], p_on: true }))) === 'NOT_ADMIN')
+for (const x of sess.slice(2, 9)) await adm.c.rpc('admin_set_live', { p_session_id: x.id, p_user_ids: [a.id], p_on: true })
+rm = (await a.c.rpc('get_course_room', { p_course_id: room.id })).data
+ok('라이브 참여 7회 + 다시보기 1회 = 8회(80%)로는 아직 수료가 아니다', rm.sessions.filter(x => x.live).length === 7 && rm.sessions.filter(x => x.replay_done).length === 1 && rm.completed === false)
+ok('라이브 체크마다 도장이 찍히고 별을 받는다', (await a.c.rpc('get_today')).data.balance === bal0 + 2 + 14)
+await adm.c.rpc('admin_set_live', { p_session_id: sess[9].id, p_user_ids: [a.id], p_on: true })
+rm = (await a.c.rpc('get_course_room', { p_course_id: room.id })).data
+const invA = (await a.c.from('inventory').select('items(name)').eq('user_id', a.id)).data
+ok('9회(90%)가 되면 자동으로 수료 + 기념품 + 별', rm.completed === true && invA.some(v => v.items.name === '수료 트로피') && (await a.c.rpc('get_today')).data.balance === bal0 + 2 + 16 + 10)
+let cp = (await a.c.rpc('get_building', { p_user_id: a.id })).data.courses.find(c => c.course_id === room.id)
+ok('건물 칠판에 회차 도장 9개가 보인다', cp.stamps.length === 9)
+await adm.c.rpc('admin_set_live', { p_session_id: sess[9].id, p_user_ids: [a.id], p_on: false })
+cp = (await a.c.rpc('get_building', { p_user_id: a.id })).data.courses.find(c => c.course_id === room.id)
+await adm.c.rpc('admin_set_live', { p_session_id: sess[9].id, p_user_ids: [a.id], p_on: true })
+ok('라이브 체크를 풀면 그 도장이 지워지고, 다시 체크해도 별을 또 주지 않는다', cp.stamps.length === 8 && (await a.c.rpc('get_today')).data.balance === bal0 + 2 + 16 + 10)
+ok('수강생이 아닌 회원에게 라이브를 체크하면 수강생으로 등록된다', (await adm.c.rpc('admin_set_live', { p_session_id: sess[0].id, p_user_ids: [b.id], p_on: true })).data === 1 && (await b.c.rpc('get_my_courses')).data.some(c => c.course_id === room.id && c.status === 'approved' && c.live === 1))
+const board = (await adm.c.rpc('admin_course_board', { p_course_id: room.id })).data
+ok('관리자 현황판에 수강생과 회차별 표시가 나온다', board.students.length === 2 && board.sessions.length === 10 && board.students.find(x => x.id === a.id).completed === true)
+await a.c.rpc('set_cert_name', { p_name: '김에이' })
+ok('수료증 이름은 본인과 관리자만 본다', (await a.c.from('cert_names').select('name')).data?.[0]?.name === '김에이' && ((await b.c.from('cert_names').select('name')).data ?? []).length === 0 && (await adm.c.from('cert_names').select('name').eq('user_id', a.id)).data?.length === 1)
+const cmA = (await adm.c.from('completions').select('*').eq('user_id', a.id).eq('course_id', room.id)).data[0]
+ok('일반 회원은 수료를 취소할 수 없다', (await errOf(a.c.rpc('admin_revoke_completion', { p_id: cmA.id }))) === 'NOT_ADMIN')
+await adm.c.rpc('admin_revoke_completion', { p_id: cmA.id })
+await adm.c.rpc('admin_set_live', { p_session_id: sess[1].id, p_user_ids: [a.id], p_on: true })
+ok('관리자가 취소한 수료는 저절로 되살아나지 않는다', (await adm.c.from('completions').select('status').eq('id', cmA.id)).data[0].status === 'rejected')
 await a.c.rpc('request_completion', { p_course_id: paid.id, p_completed_on: '2025-05-01' })
 again = (await a.c.rpc('get_building', { p_user_id: a.id })).data
 ok('수료 신청은 확인 전까지 "확인 중"', again.completions[0]?.status === 'requested')

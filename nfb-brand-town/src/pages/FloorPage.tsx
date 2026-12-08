@@ -21,6 +21,7 @@ export default function FloorPage() {
   const [slot, setSlot] = useState<{ key: string; cur?: Placement } | null>(null)
   const [paint, setPaint] = useState(false)
   const [photo, setPhoto] = useState(false)
+  const [showSlots, setShowSlots] = useState(false)
   if (!me) return null
   const f = me.floors.find((x) => x.id === id)
   if (!f) return <Navigate to="/building" replace />
@@ -36,8 +37,8 @@ export default function FloorPage() {
         </div>
         <section className="card tight stack">
           <h3>꾸미기 자리 {f.placements.length} / {slotKeys(roomArt(f)).length}</h3>
-          <p className="muted small">그림에서 ＋ 표시를 눌러도 되고, 아래에서 골라도 돼요.</p>
-          <ul className="list">
+          <p className="muted small">그림에서 ＋ 표시를 누르면 물건을 놓을 수 있어요.</p>
+          {showSlots && <ul className="list">
             {slotKeys(roomArt(f)).map((key) => {
               const cur = f.placements.find((x) => x.slot_key === key)
               return (
@@ -48,7 +49,8 @@ export default function FloorPage() {
                 </li>
               )
             })}
-          </ul>
+          </ul>}
+          <button className="btn ghost wide" onClick={() => setShowSlots((v) => !v)}>{showSlots ? '자리 목록 접기' : '자리 목록 펼쳐 보기'}</button>
           {ROOMS[roomArt(f)].wall.length === 0 && <p className="muted small">이 방에는 바닥에 놓는 물건만 둘 수 있어요.</p>}
         </section>
       </div>

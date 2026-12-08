@@ -18,6 +18,7 @@ export default function MyBuilding() {
   const [sheet, setSheet] = useState<null | 'floor' | 'edit' | 'share' | 'photo' | 'leave' | 'things'>(null)
   if (!me) return null
   const p = me.profile
+  const classroom = me.floors.find((f) => f.kind === 'classroom')
 
   return (
     <div className="split">
@@ -38,6 +39,7 @@ export default function MyBuilding() {
         </section>
         <section className="card stack">
           <button className="btn primary big" onClick={() => setSheet('photo')}>📸 건물 인증사진 찍기</button>
+          {classroom && <button className="btn wide" onClick={() => nav(`/floor/${classroom.id}`)}>🎬 내 강의 · 다시보기</button>}
           <button className="btn wide" onClick={() => setSheet('things')}>🧺 내 물건 보기 (보관함)</button>
           <button className="btn wide" onClick={() => nav('/place/mart')}>⭐ 별마트 가기</button>
           <button className="btn wide" onClick={() => setSheet('floor')}>층 올리기</button>

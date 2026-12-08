@@ -92,7 +92,7 @@ function School() {
           </ul>
         </section>
       ))}
-      {classroom && <button className="btn primary big" onClick={() => nav(`/floor/${classroom.id}`)}>내 강의실에서 도장 신청하기</button>}
+      {classroom && <button className="btn primary big" onClick={() => nav(`/floor/${classroom.id}`)}>내 강의실로 가기</button>}
     </>
   )
 }

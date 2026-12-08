@@ -20,7 +20,7 @@ const MESSAGES: Record<string, string> = {
   WRONG_SLOT: '이 자리에는 놓을 수 없어요. 다른 자리를 골라 주세요.',
   TOO_MANY_FLOORS: '층을 더 올릴 수 없어요.',
   NO_COURSE: '지금은 도장을 받을 수 없는 강의예요.',
-  NOT_ENROLLED: '먼저 "지금 듣는 강의"로 골라 주세요.',
+  NOT_ENROLLED: '아직 수강이 확인되지 않은 강의예요. 내 강의실에서 [들은 강의 추가하기]를 눌러 주세요.',
   BAD_SESSION: '도장을 받을 수 없는 강의예요.',
   ALREADY_STAMPED: '이미 도장을 받은 강의예요.',
   NO_BOOK: '지금은 기록할 수 없는 책이에요.',

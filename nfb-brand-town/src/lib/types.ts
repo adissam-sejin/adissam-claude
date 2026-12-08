@@ -218,3 +218,38 @@ export interface Book {
   month: string | null
   active: boolean
 }
+
+// ── 내 강의 · 다시보기 강의실 ──
+export interface MyCourse {
+  course_id: string
+  title: string
+  kind: 'course' | 'free'
+  thumbnail_url: string | null
+  status: 'requested' | 'approved'
+  total: number        // 회차 수
+  videos: number       // 다시보기가 올라온 회차 수
+  live: number         // 라이브로 참여한 회차
+  replay: number       // 다시보기로 들은 회차 (라이브 참여는 빼고)
+  completed: boolean
+}
+export interface RoomSession {
+  id: string
+  no: number
+  title: string
+  video_url: string | null
+  duration_min: number | null
+  body: string
+  live_on: string | null
+  live: boolean
+  replay_done: boolean
+  watched_seconds: number
+  need_seconds: number | null
+}
+export interface CourseRoom {
+  course: { id: string; title: string; kind: 'course' | 'free' }
+  enrolled: boolean
+  replay_percent: number
+  complete_percent: number
+  completed: boolean
+  sessions: RoomSession[]
+}

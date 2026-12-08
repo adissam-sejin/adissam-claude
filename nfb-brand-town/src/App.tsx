@@ -14,6 +14,7 @@ import Visit from './pages/Visit'
 import PublicPage from './pages/Public'
 import Admin from './pages/Admin'
 import Place from './pages/Place'
+import Watch from './pages/Watch'
 
 export default function App() {
   const { status, me, today, isAdmin, reload } = useApp()
@@ -54,6 +55,15 @@ export default function App() {
           </div>
         </div>
       </div>
+    )
+  }
+
+  // 강의실(다시보기)은 영화관처럼 화면 전체를 쓴다.
+  if (loc.pathname.startsWith('/watch/')) {
+    return (
+      <Routes>
+        <Route path="/watch/:courseId" element={<Watch />} />
+      </Routes>
     )
   }
 

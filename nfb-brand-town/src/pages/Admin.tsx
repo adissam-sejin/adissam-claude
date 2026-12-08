@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp, useRun } from '../ctx'
+import { CourseRooms } from './admin/CourseRooms'
 import { rpc, shrinkImage, removeMemberFiles } from '../lib/api'
 import { supabase, sharedUrl } from '../lib/supabase'
 import type { Book, Course, Item } from '../lib/types'
@@ -8,7 +9,7 @@ import { fmtDay, fmtFullDay, newsInfo } from '../lib/util'
 import { Loading, Sprite } from '../components/ui'
 import { SHELF_FLOORS, type Exhibition, type PlazaNote, type ShelfBook, type TownPost, type Work } from './Place'
 
-const TABS = ['요약', '회원', '광장', '도장·수료', '소식', '강의', '책', '오브북', '전시', '물건', '취향', '초대', '기록', '설정'] as const
+const TABS = ['요약', '회원', '수강', '수료', '광장', '소식', '강의', '책', '오브북', '전시', '물건', '취향', '초대', '기록', '설정'] as const
 type Tab = (typeof TABS)[number]
 
 export default function Admin() {
@@ -23,8 +24,9 @@ export default function Admin() {
       </div>
       {tab === '요약' && <Summary />}
       {tab === '회원' && <Members />}
+      {tab === '수강' && <CourseRooms />}
+      {tab === '수료' && <Completions />}
       {tab === '광장' && <PlazaAdmin />}
-      {tab === '도장·수료' && <><StampAdmin /><Completions /></>}
       {tab === '소식' && <NewsAdmin />}
       {tab === '강의' && <Courses />}
       {tab === '책' && <Books />}
@@ -65,7 +67,7 @@ function CopyBox({ title, text }: { title: string; text: string }) {
 
 interface SummaryData {
   last_week_start: string; members: number; achieved: number; active_last_week: number; records_last_week: number
-  first_stopped: string[]; long_stopped: string[]; pending_completions: number; pending_stamps: number; news_waiting: number; this_week_records: number
+  first_stopped: string[]; long_stopped: string[]; pending_completions: number; pending_enrollments: number; news_waiting: number; this_week_records: number
 }
 
 function Summary() {
@@ -84,7 +86,7 @@ function Summary() {
             <tr><th>기록을 남긴 분</th><td>{s.active_last_week}명 · 기록 {s.records_last_week}개</td></tr>
             <tr><th>처음 멈춘 분</th><td>{s.first_stopped.length}명{s.first_stopped.length ? ` — ${s.first_stopped.join(', ')}` : ''}</td></tr>
             <tr><th>2주 이상 멈춘 분</th><td>{s.long_stopped.length}명{s.long_stopped.length ? ` — ${s.long_stopped.join(', ')}` : ''}</td></tr>
-            <tr><th>강의 도장 확인 대기</th><td>{s.pending_stamps}건</td></tr>
+            <tr><th>수강 확인 대기</th><td>{s.pending_enrollments}건</td></tr>
             <tr><th>수료 확인 대기</th><td>{s.pending_completions}건</td></tr>
             <tr><th>소개를 기다리는 소식</th><td>{s.news_waiting}건</td></tr>
           </tbody>
@@ -101,7 +103,7 @@ function Summary() {
 }
 
 interface Member { id: string; nickname: string; brand_name: string }
-interface CompletionRow { id: string; status: string; completed_on: string | null; requested_at: string; user_id: string; course_id: string; profiles: { nickname: string }; courses: { title: string } }
+interface CompletionRow { id: string; cert_no: number; status: string; completed_on: string | null; requested_at: string; user_id: string; course_id: string; profiles: { nickname: string }; courses: { title: string } }
 
 function Completions() {
   const { toast } = useApp()
@@ -113,8 +115,12 @@ function Completions() {
   const [date, setDate] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [dates, setDates] = useState<Record<string, string>>({})
+  const [names] = useLoad(async () => (await supabase.from('cert_names').select('user_id,name')).data as { user_id: string; name: string }[])
+  const [revoke, setRevoke] = useState('')
   if (!rows || !members || !courses) return <Loading />
   const pending = rows.filter((r) => r.status === 'requested')
+  const issued = rows.filter((r) => r.status === 'approved')
+  const nameOf = new Map((names ?? []).map((n) => [n.user_id, n.name]))
   const already = new Set(rows.filter((r) => r.course_id === course && r.status === 'approved').map((r) => r.user_id))
 
   const decide = (r: CompletionRow, ok: boolean) =>
@@ -175,6 +181,29 @@ function Completions() {
           })}>
           {picked.size}명 수료 처리하기
         </button>
+      </section>
+      <section className="card stack">
+        <h2>나간 수료증 {issued.length}장</h2>
+        <p className="muted small">회차의 90% 이상을 들으면 저절로 나가요. 이름은 회원이 정한 것(없으면 별명)이 들어가요.</p>
+        {issued.length === 0 && <p className="empty">아직 나간 수료증이 없어요.</p>}
+        <ul className="list">
+          {issued.map((r) => (
+            <li key={r.id}>
+              <span className="txt">
+                <b>제 {String(r.cert_no).padStart(4, '0')} 호 · {nameOf.get(r.user_id) ?? r.profiles.nickname}{nameOf.has(r.user_id) ? ` (${r.profiles.nickname})` : ''}</b>
+                {r.courses.title} · {fmtFullDay(r.completed_on)}
+              </span>
+              {revoke === r.id ? (
+                <button className="btn danger small" disabled={busy}
+                  onClick={() => run(async () => { await rpc('admin_revoke_completion', { p_id: r.id }); setRevoke(''); reload(); toast('수료를 취소했어요. 기념품과 별은 그대로 있어요.') })}>
+                  정말 취소
+                </button>
+              ) : (
+                <button className="btn ghost small" onClick={() => setRevoke(r.id)}>취소</button>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   )
@@ -250,7 +279,7 @@ function Courses() {
           <h2>눈보라피팅룸 강의 {rows.length}개</h2>
           <span className="muted">수강생에게 보이는 강의 {shown}개</span>
         </div>
-        <p className="muted small">체크한 강의만 수강생의 강의실에 보여요. 강의 하나에 도장 하나를 받아요. 유료 강의는 수료 확인과 기념품도 있어요.</p>
+        <p className="muted small">체크한 강의만 회원에게 보여요. 회차와 다시보기, 수강생, 라이브 참여는 「수강」 탭에서 넣어요. 유료 강의는 수료 기념품을 정할 수 있어요.</p>
         <input className="input" placeholder="강의 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="check"><input type="checkbox" checked={onlyShown} onChange={(e) => setOnlyShown(e.target.checked)} /><span>보이는 강의만 보기</span></label>
         <ul className="list">
@@ -865,95 +894,6 @@ function Members() {
         ))}
       </ul>
     </section>
-  )
-}
-
-interface StampRow { id: string; user_id: string; course_id: string; note: string; created_at: string; profiles: { nickname: string }; courses: { title: string } }
-
-// 강의 도장: 회원이 신청한 것을 확인해 주거나, 강의를 골라 여러 명에게 바로 준다.
-function StampAdmin() {
-  const { toast } = useApp()
-  const [busy, run] = useRun()
-  const [rows, reload] = useLoad(async () => (await supabase.from('lecture_stamps').select('id,user_id,course_id,note,created_at, profiles(nickname), courses(title)').eq('status', 'requested').order('created_at')).data as unknown as StampRow[])
-  const [members] = useLoad(async () => (await supabase.from('profiles').select('id,nickname,brand_name').order('nickname')).data as Member[])
-  const [courses] = useLoad(async () => (await supabase.from('courses').select('*').eq('active', true).order('sort').order('title')).data as Course[])
-  const [course, setCourse] = useState('')
-  const [have, setHave] = useState<Set<string>>(new Set())
-  const [picked, setPicked] = useState<Set<string>>(new Set())
-
-  const loadHave = useCallback(async (id: string) => {
-    if (!id) return setHave(new Set())
-    const { data } = await supabase.from('lecture_stamps').select('user_id').eq('course_id', id).eq('status', 'approved')
-    setHave(new Set((data ?? []).map((r) => r.user_id as string)))
-  }, [])
-  useEffect(() => { void loadHave(course) }, [course, loadHave])
-  if (!rows || !members || !courses) return <Loading />
-
-  const decide = (r: StampRow, ok: boolean) =>
-    run(async () => {
-      await rpc('admin_decide_stamp', { p_id: r.id, p_approve: ok })
-      reload(); void loadHave(course)
-      toast(ok ? `${r.profiles.nickname}님 도장을 찍었어요.` : '돌려보냈어요. 다시 신청할 수 있어요.')
-    })
-
-  return (
-    <>
-      <section className="card stack">
-        <div className="row between">
-          <h2>확인을 기다리는 강의 도장 {rows.length}건</h2>
-          {rows.length > 1 && (
-            <button className="btn primary small" disabled={busy}
-              onClick={() => run(async () => { const n = await rpc<number>('admin_approve_all_stamps'); reload(); void loadHave(course); toast(`${n}건을 모두 확인했어요.`) })}>
-              모두 확인
-            </button>
-          )}
-        </div>
-        <p className="muted small">회원이 강의실에서 신청한 도장이에요. 확인하면 도장이 찍히고 별을 받아요.</p>
-        {rows.length === 0 && <p className="empty">기다리는 신청이 없어요.</p>}
-        <ul className="list">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <span className="txt"><b>{r.profiles.nickname} · {r.courses.title}</b>신청한 날 {fmtDay(r.created_at)}{r.note ? ` · “${r.note}”` : ''}</span>
-              <button className="btn primary small" disabled={busy} onClick={() => decide(r, true)}>확인</button>
-              <button className="btn ghost small" disabled={busy} onClick={() => decide(r, false)}>돌려보내기</button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="card stack">
-        <h2>여러 명에게 도장 주기</h2>
-        <p className="muted small">특강에 참여한 분들께 신청을 기다리지 않고 바로 도장을 드릴 때 써요.</p>
-        <label className="field">강의
-          <select className="input" value={course} onChange={(e) => { setCourse(e.target.value); setPicked(new Set()) }}>
-            <option value="">강의를 골라 주세요</option>
-            {courses.map((c) => <option key={c.id} value={c.id}>{c.kind === 'free' ? '[무료특강] ' : ''}{c.title}</option>)}
-          </select>
-        </label>
-        {courses.length === 0 && <p className="empty">먼저 강의 탭에서 보여줄 강의를 체크해 주세요.</p>}
-        {course && (
-          <div className="chips">
-            {members.map((m) => {
-              const has = have.has(m.id)
-              const on = picked.has(m.id)
-              return (
-                <button key={m.id} className={`chip${on ? ' on' : ''}`} disabled={has} aria-pressed={on}
-                  onClick={() => { const n = new Set(picked); if (on) n.delete(m.id); else n.add(m.id); setPicked(n) }}>
-                  {m.nickname}{has ? ' (받음)' : ''}
-                </button>
-              )
-            })}
-          </div>
-        )}
-        <button className="btn primary big" disabled={busy || !course || picked.size === 0}
-          onClick={() => run(async () => {
-            const n = await rpc<number>('admin_grant_stamps', { p_course_id: course, p_user_ids: [...picked] })
-            setPicked(new Set()); reload(); void loadHave(course)
-            toast(`${n}명에게 도장을 드렸어요.`)
-          })}>
-          {picked.size}명에게 도장 주기
-        </button>
-      </section>
-    </>
   )
 }
 
