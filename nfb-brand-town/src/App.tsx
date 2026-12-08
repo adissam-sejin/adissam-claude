@@ -73,7 +73,7 @@ export default function App() {
         <Link to="/" className="logo"><b>NFb</b> 브랜드 타운</Link>
         <div className="row">
           <TabBar admin={isAdmin} />
-          <button className="stars-btn" onClick={() => setGuide(true)} aria-label={`별 ${today?.balance ?? 0}개. 별과 도장 받는 법 보기`}>
+          <button className="stars-btn" onClick={() => setGuide(true)} aria-label={`별 ${today?.balance ?? 0}개. 별·도장·학점 받는 법 보기`}>
             <Stars n={today?.balance ?? 0} />
           </button>
         </div>

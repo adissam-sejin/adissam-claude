@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { Building, ChannelType, Floor, FloorKind, Placement, TownBuilding } from '../lib/types'
 import { floorNumber, floorTitle, newsInfo, seeded, shade } from '../lib/util'
-import { BADGE_HEIGHT, DEFAULT_BADGE, LOBBY, ROOMS, SLOT_LABEL, artUrl, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt, type RoomArt } from '../lib/rooms'
+import { BADGE_HEIGHT, DEFAULT_BADGE, LOBBY, ROOMS, SLOT_LABEL, artUrl, chalkInfo, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt, type RoomArt } from '../lib/rooms'
 import { sharedUrl } from '../lib/supabase'
 import { Sprite } from './ui'
 
@@ -156,7 +156,7 @@ function FloorRow({
   return <div className={`fl fl-${f.kind}`}>{inner}</div>
 }
 
-// 그림 위에 얹는 것: 기록 쪽지·스크랩북, 강의 도장, 읽은 책, 간판 글자·쇼윈도·취향
+// 그림 위에 얹는 것: 기록 쪽지·스크랩북, 학점(강의 회차), 읽은 책, 간판 글자·쇼윈도·취향
 function Overlays({ b, f, art }: { b: Building; f: Floor; art: RoomArt }) {
   const L = ROOMS[art]
   const box = ([x, y, w, h]: readonly number[]): CSSProperties => ({ left: pct(x), top: pct(y), width: pct(w), height: pct(h) })
@@ -182,15 +182,26 @@ function Overlays({ b, f, art }: { b: Building; f: Floor; art: RoomArt }) {
     )
   }
   if (f.kind === 'classroom' && L.chalk) {
-    const stamps = b.courses.reduce((n, c) => n + c.stamps.length, 0)
+    const ck = chalkInfo(b.courses)
     const spots = L.badges ?? []
     const earned = b.completions.filter((c) => c.status === 'approved')
     const more = earned.length - spots.length
     return (
       <>
-        <div className="ov ov-chalk" style={box(L.chalk)} aria-label={`강의 도장 ${stamps}개`}>
-          {Array.from({ length: Math.min(stamps, 14) }, (_, i) => <i key={i} className="stampdot" />)}
-          {stamps > 14 && <b>+{stamps - 14}</b>}
+        {/* 칠판: 지금 듣는 강의와 모은 학점을 분필 글씨로 적는다 */}
+        <div className="ov ov-chalk" style={box(L.chalk)}>
+          {ck.cur && (
+            <>
+              <small>지금 듣는 강의</small>
+              <b>{ck.cur.title}</b>
+            </>
+          )}
+          {(ck.cur || ck.credits > 0) && (
+            <p className={ck.cur ? '' : 'only'}>
+              {ck.cur && <span>{ck.progress}{ck.others > 0 ? ` · 외 ${ck.others}개` : ''}</span>}
+              <em>학점 {ck.credits}점</em>
+            </p>
+          )}
         </div>
         {earned.slice(0, spots.length).map((c, i) => (
           <span key={c.id} className="ov ov-badge" style={{ left: pct(spots[i][0]), top: pct(spots[i][1]), height: pct(BADGE_HEIGHT) }}>

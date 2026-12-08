@@ -64,8 +64,8 @@ export default function Watch() {
         completed: prev.completed || Boolean(r.completed),
         sessions: prev.sessions.map((s) => s.id === curId ? { ...s, watched_seconds: r.watched_seconds ?? s.watched_seconds, replay_done: r.replay_done ?? s.replay_done } : s),
       }))
-      if (r.completed) setParty({ icon: '🎓', title: '수료했어요!', lines: ['수료증이 나왔어요. 내 강의실에서 볼 수 있어요.'] })
-      else if (r.stamped) setParty({ icon: '💮', title: '도장 쾅!', lines: ['다시보기로 체크됐어요.', r.stars ? `별 ${r.stars}개를 받았어요.` : '도장이 찍혔어요.'] })
+      if (r.completed) setParty({ icon: '🏅', title: '수료했어요!', lines: ['뱃지가 강의실 벽에 걸리고 수료증이 나왔어요.'] })
+      else if (r.stamped) setParty({ icon: '🎓', title: '학점 1점!', lines: ['다시보기로 체크됐어요.', r.stars ? `별 ${r.stars}개도 함께 받았어요.` : '학점이 쌓였어요.'] })
       if (r.stamped || r.completed) void reload()
     }).catch(() => { /* 재생 중에는 조용히 넘어가고, 다음 번에 다시 보낸다 */ })
   }, [curId, reload])
@@ -110,16 +110,16 @@ export default function Watch() {
               {!room.enrolled ? (
                 <p>관리자로 둘러보는 중이에요. 본 시간은 쌓이지 않아요.</p>
               ) : cur.live ? (
-                <p><b>🎥 라이브로 참여한 회차예요.</b> 도장은 이미 받았어요. 다시보기는 언제든 볼 수 있어요.</p>
+                <p><b>🎥 라이브로 참여한 회차예요.</b> 학점은 이미 받았어요. 다시보기는 언제든 볼 수 있어요.</p>
               ) : cur.replay_done ? (
-                <p><b>✅ 다시보기로 체크됐어요.</b> 도장을 받았어요. 몇 번이든 다시 볼 수 있어요.</p>
+                <p><b>✅ 다시보기로 체크됐어요.</b> 학점 1점을 받았어요. 몇 번이든 다시 볼 수 있어요.</p>
               ) : !vid ? (
                 <p>다시보기가 올라오면 여기서 볼 수 있어요.</p>
               ) : needMin === null ? (
                 <p>강의 길이가 아직 적혀 있지 않아서 체크 기준을 알려 드릴 수 없어요. 아디쌤에게 알려 주세요.</p>
               ) : (
                 <>
-                  <p>이 영상을 <b>{needMin}분 이상</b> 재생하면 「다시보기 봄」으로 체크되고 도장이 찍혀요. <span className="th-sub">(강의 길이 {cur.duration_min}분의 {room.replay_percent}%)</span></p>
+                  <p>이 영상을 <b>{needMin}분 이상</b> 재생하면 「다시보기 봄」으로 체크되고 학점 1점을 받아요. <span className="th-sub">(강의 길이 {cur.duration_min}분의 {room.replay_percent}%)</span></p>
                   <div className="th-meter" aria-hidden><i style={{ width: `${Math.min(100, (cur.watched_seconds / (cur.need_seconds ?? 1)) * 100)}%` }} /></div>
                   <p className="th-sub">지금까지 <b>{mins(cur.watched_seconds)}분</b> 봤어요. 앞으로 {Math.max(1, needMin - mins(cur.watched_seconds))}분쯤 더 보면 돼요. 영상이 재생되는 동안만 시간이 쌓여요.</p>
                 </>
@@ -163,7 +163,7 @@ export default function Watch() {
                 )
               })}
             </ol>
-            <p className="th-sub">🎥 라이브 참여는 아디쌤이 체크해요. ▶ 다시보기는 기준 시간만큼 보면 저절로 체크돼요. 둘 중 하나면 그 회차를 들은 것으로 쳐요.</p>
+            <p className="th-sub">🎥 라이브 참여는 아디쌤이 체크해요. ▶ 다시보기는 기준 시간만큼 보면 저절로 체크돼요. 둘 중 하나면 그 회차를 들은 것으로 치고 학점 1점을 받아요.</p>
           </aside>
         </div>
       )}

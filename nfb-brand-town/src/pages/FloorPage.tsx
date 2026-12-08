@@ -38,7 +38,7 @@ export default function FloorPage() {
         {f.kind === 'classroom' ? (
           <section className="card tight stack">
             <h3>수료 뱃지로 꾸며지는 층</h3>
-            <p className="muted small">이 층은 별로 산 물건을 놓지 않아요. 강의를 수료할 때마다 그 강의의 뱃지가 칠판 옆 벽에 하나씩 걸려요. 칠판의 동그라미는 회차 도장이에요.</p>
+            <p className="muted small">이 층은 별로 산 물건을 놓지 않아요. 강의를 수료할 때마다 그 강의의 뱃지가 칠판 옆 벽에 하나씩 걸려요. 칠판에는 지금 듣는 강의와 모은 학점이 적혀요.</p>
           </section>
         ) : (
         <section className="card tight stack">

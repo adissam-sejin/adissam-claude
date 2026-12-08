@@ -71,6 +71,16 @@ export const itemHeight = (key: string, size: number, roomScale = 1) =>
   size * roomScale * (slotKind(key) === 'wall' ? 30 : slotKind(key) === 'table' ? 36 * TABLE_SCALE : 36)
 
 export const artUrl = (path: string) => `/art/${path}`
+// 칠판에 적을 내용: 지금 듣는 강의(수료 전이고, 가장 최근에 수강이 확인된 것)와 모은 학점
+export function chalkInfo(courses: { title: string; enrolled: boolean; completed?: boolean; total?: number; enrolled_at?: string | null; stamps: number[] }[]) {
+  const credits = courses.reduce((n, c) => n + c.stamps.length, 0)
+  const going = courses
+    .filter((c) => c.enrolled && !c.completed && (c.total ?? 0) > 0)
+    .sort((a, b) => (b.enrolled_at ?? '').localeCompare(a.enrolled_at ?? ''))
+  const cur = going[0] ?? null
+  return { credits, cur, others: Math.max(0, going.length - 1), progress: cur ? `${cur.stamps.length}/${cur.total}회` : '' }
+}
+
 // 뱃지 그림을 올리지 않은 강의는 이 그림으로 보여 준다.
 export const DEFAULT_BADGE = '/art/items/medal.webp'
 export const BADGE_HEIGHT = 17 // 방 높이에 대한 %

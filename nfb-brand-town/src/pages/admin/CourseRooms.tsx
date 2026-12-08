@@ -162,7 +162,7 @@ export function CourseRooms() {
 
             {part === 'sessions' && (
               <div className="stack">
-                <p className="muted small">회차마다 다시보기 주소(유튜브 일부공개)와 강의 길이, 안내 글을 넣어요. 길이의 60% 이상 재생하면 다시보기로 체크돼요.</p>
+                <p className="muted small">회차마다 다시보기 주소(유튜브 일부공개)와 강의 길이, 안내 글을 넣어요. 길이의 60% 이상 재생하면 다시보기로 체크되고 학점 1점을 받아요.</p>
                 {sessions.length === 0 && !form && <p className="empty">아직 회차가 없어요. 1강부터 넣어 주세요.</p>}
                 <ul className="list">
                   {sessions.map((s) => (
@@ -244,7 +244,7 @@ export function CourseRooms() {
 
             {part === 'live' && (
               <div className="stack">
-                <p className="muted small">라이브에 참여한 회원을 눌러 주세요. 누르는 즉시 그 회차에 도장이 찍혀요. 다시 누르면 풀려요.</p>
+                <p className="muted small">라이브에 참여한 회원을 눌러 주세요. 누르는 즉시 그 회차의 학점 1점이 쌓여요. 다시 누르면 풀려요.</p>
                 {sessions.length === 0 ? <p className="empty">먼저 「회차·다시보기」에서 회차를 넣어 주세요.</p> : (
                   <>
                     <div className="chips" role="tablist" aria-label="회차 고르기">

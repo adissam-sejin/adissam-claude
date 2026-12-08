@@ -263,8 +263,13 @@ button.stamp { padding: 0; }
 .ov-plank { display: flex; align-items: flex-end; justify-content: flex-start; gap: 2%; }
 .ov-plank img { height: 100%; width: auto; }
 .ov-plank b { align-self: center; margin-left: 4%; background: rgba(51, 36, 28, 0.8); color: #fff; border-radius: 999px; padding: 0 1.4cqw; font-size: max(11px, 2.4cqw); }
-.ov-chalk { display: flex; flex-wrap: wrap; gap: 1.2cqw; align-content: center; justify-content: center; align-items: center; padding: 1.5cqw; }
-.ov-chalk b { color: #fff; font-size: max(11px, 2.6cqw); }
+.ov-chalk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25cqw; padding: 0.4cqw 1.6cqw; text-align: center; color: #f6f3e4; font-family: var(--display); overflow: hidden; text-shadow: 0 0 0.3cqw rgba(246, 243, 228, 0.35); }
+.ov-chalk small { font-size: 2.3cqw; opacity: 0.8; line-height: 1.1; }
+.ov-chalk b { font-weight: 400; font-size: 3.5cqw; line-height: 1.12; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ov-chalk p { margin: 0; display: flex; gap: 1.6cqw; align-items: baseline; justify-content: center; white-space: nowrap; line-height: 1.15; }
+.ov-chalk span { font-size: 2.7cqw; opacity: 0.92; }
+.ov-chalk em { font-style: normal; font-size: 3cqw; color: #ffe08a; }
+.ov-chalk p.only em { font-size: 5.6cqw; }
 .ov-badge { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1; display: grid; place-items: center; z-index: 3; }
 .ov-badge img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0.5cqw 0.4cqw rgba(60, 30, 10, 0.35)); user-select: none; }
 .badge-more { width: 86%; height: 86%; border-radius: 50%; background: #fff7ea; border: 0.5cqw solid var(--brand); color: var(--ink); display: grid; place-items: center; font-family: var(--display); font-weight: 400; font-size: 3.4cqw; }
@@ -535,6 +540,8 @@ button.shared-name { border: 0; cursor: pointer; min-height: 40px; padding: 4px 
 .cert-preview { width: 100%; max-width: 420px; justify-self: center; display: block; margin: 0 auto; border-radius: 8px; box-shadow: 0 6px 18px rgba(60, 30, 10, 0.25); }
 .color-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .color-row input[type=color] { padding: 4px; height: 56px; }
+
+.credit-pill { flex: none; background: #fff3cf; border: 1.5px solid var(--gold); border-radius: 999px; padding: 4px 12px; font-weight: 800; white-space: nowrap; }
 
 /* ── 내 강의 ── */
 .mycourse { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 8px; }

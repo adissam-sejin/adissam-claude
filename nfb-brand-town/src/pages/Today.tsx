@@ -79,7 +79,7 @@ export default function TodayPage() {
               <p className="muted small">채널이 여러 개라면 넉넉하게, 처음이라면 가볍게 잡아 보세요. 언제든 바꿀 수 있어요.</p>
             </div>
           )}
-          <button className="btn wide" onClick={() => setGuide(true)}>⭐ 별과 도장은 어떻게 받나요?</button>
+          <button className="btn wide" onClick={() => setGuide(true)}>⭐ 별·도장·학점은 어떻게 받나요?</button>
         </section>
 
         {today.recent_cheers.length > 0 && (

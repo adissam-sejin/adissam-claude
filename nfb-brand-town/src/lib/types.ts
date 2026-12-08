@@ -56,7 +56,10 @@ export interface CourseProgress {
   kind: 'course' | 'free'
   session_count: number
   enrolled: boolean
-  stamps: number[]      // 확인된 도장
+  total: number         // 이 강의의 회차 수
+  completed: boolean    // 수료했는지
+  enrolled_at: string | null
+  stamps: number[]      // 받은 학점 (회차 번호)
   pending: boolean      // 신청하고 확인을 기다리는 중
 }
 

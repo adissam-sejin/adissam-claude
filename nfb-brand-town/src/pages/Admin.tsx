@@ -302,7 +302,7 @@ function Courses() {
               <label className="check" style={{ flex: '1 1 220px', padding: 0 }}>
                 <input type="checkbox" checked={c.active} disabled={busy} onChange={(e) => patch(c.id, { active: e.target.checked })} aria-label={`${c.title} 수강생에게 보이기`} />
                 <span><b style={{ display: 'block' }}>{c.title}</b>
-                  <span className="muted small">{c.kind === 'free' ? '무료특강' : '유료 강의'}{c.stamp_open ? '' : ' · 도장 닫힘'}</span></span>
+                  <span className="muted small">{c.kind === 'free' ? '무료특강' : '유료 강의'}</span></span>
               </label>
               <button className="btn ghost small" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? '접기' : '자세히'}</button>
               {open === c.id && (
@@ -322,7 +322,6 @@ function Courses() {
                     <p className="muted small">배경이 투명한 정사각형 그림(PNG, 500×500쯤)이 가장 예뻐요.</p>
                     {c.badge_url && <button className="btn ghost small" disabled={busy} onClick={() => patch(c.id, { badge_url: null })}>올린 그림 빼기</button>}
                   </div>
-                  <label className="check"><input type="checkbox" checked={c.stamp_open} disabled={busy} onChange={(e) => patch(c.id, { stamp_open: e.target.checked })} /><span>지금 도장을 받을 수 있게 열어 두기</span></label>
                 </div>
               )}
             </li>

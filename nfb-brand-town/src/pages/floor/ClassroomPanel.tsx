@@ -49,13 +49,18 @@ export default function ClassroomPanel() {
   const paid = courses.filter((c) => c.kind === 'course')
   const requested = new Set(me.completions.filter((c) => c.status !== 'rejected').map((c) => c.course_id))
   const printed = certName || me.profile.nickname
+  // 학점: 강의 한 회차를 들을 때마다 1점 (라이브 참여 또는 다시보기)
+  const credits = me.courses.reduce((n, c) => n + c.stamps.length, 0)
   const earned = me.completions.filter((c) => c.status === 'approved')
   const pendingDone = me.completions.filter((c) => c.status !== 'approved')
 
   return (
     <>
       <section className="card stack">
-        <h2>내 강의 {open.length}개</h2>
+        <div className="row between">
+          <h2>내 강의 {open.length}개</h2>
+          <span className="credit-pill" aria-label={`모은 학점 ${credits}점`}>🎓 학점 {credits}점</span>
+        </div>
         <p className="muted small">들은 강의가 여기에 모여요. 다시보기는 기간 제한 없이 볼 수 있어요.</p>
         {open.length === 0 && waiting.length === 0 && <p className="empty">아직 등록된 강의가 없어요. 들은 강의를 알려 주세요.</p>}
         <div className="stack" style={{ gap: 12 }}>
@@ -93,7 +98,7 @@ export default function ClassroomPanel() {
           ))}
         </div>
         <button className="btn wide" onClick={() => { setQ(''); setSheet('pick') }}>＋ 들은 강의 추가하기</button>
-        <p className="muted small">🎥 라이브에 참여했거나 ▶ 다시보기를 기준 시간만큼 보면 그 회차에 도장이 찍혀요. 회차의 90% 이상을 들으면 수료예요.</p>
+        <p className="muted small">🎥 라이브에 참여했거나 ▶ 다시보기를 기준 시간만큼 보면 그 회차의 <b>학점 1점</b>을 받아요. 회차의 90% 이상을 들으면 수료예요.</p>
       </section>
 
       <section className="card stack">

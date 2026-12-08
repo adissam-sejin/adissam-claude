@@ -1,7 +1,7 @@
 // 인증사진: 지금 건물(또는 한 층)의 모습을 4:5 그림 한 장으로 만든다.
 // 화면을 찍는 방식은 휴대폰마다 결과가 달라서, 같은 그림 조각을 캔버스에 직접 그린다.
 import type { Building, Floor } from './types'
-import { BADGE_HEIGHT, DEFAULT_BADGE, LOBBY, ROOMS, artUrl, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt } from './rooms'
+import { BADGE_HEIGHT, DEFAULT_BADGE, LOBBY, ROOMS, artUrl, chalkInfo, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt } from './rooms'
 import { sharedUrl } from './supabase'
 import { floorNumber, floorTitle, seeded, shade } from './util'
 
@@ -112,22 +112,41 @@ async function drawRoom(c: Ctx, b: Building, f: Floor, x: number, y: number, w: 
     }
   }
   if (f.kind === 'classroom' && L.chalk) {
-    const stamps = Math.min(b.courses.reduce((n, cs) => n + cs.stamps.length, 0), 14)
+    // 칠판: 지금 듣는 강의와 모은 학점을 분필 글씨로 적는다
+    const ck = chalkInfo(b.courses)
     const [cx0, cy0, cw, ch] = L.chalk
-    const d = pw(6.3), gap = pw(1.4), perRow = Math.max(1, Math.floor((pw(cw) - gap) / (d + gap)))
-    const rows = Math.ceil(stamps / perRow)
-    for (let i = 0; i < stamps; i++) {
-      const row = Math.floor(i / perRow), inRow = Math.min(perRow, stamps - row * perRow)
-      const sx = px(cx0) + pw(cw) / 2 - (inRow * (d + gap) - gap) / 2 + (i % perRow) * (d + gap) + d / 2
-      const sy = py(cy0) + ph(ch) / 2 - (rows * (d + gap) - gap) / 2 + row * (d + gap) + d / 2
-      c.fillStyle = '#fff3e6'
-      c.beginPath(); c.arc(sx, sy, d / 2, 0, Math.PI * 2); c.fill()
-      c.strokeStyle = b.profile.brand_color
-      c.lineWidth = d * 0.11
-      c.beginPath(); c.arc(sx, sy, d / 2 - c.lineWidth / 2, 0, Math.PI * 2); c.stroke()
-      c.lineWidth = d * 0.07
-      c.beginPath(); c.arc(sx, sy, d * 0.3, 0, Math.PI * 2); c.stroke()
+    const mid = px(cx0) + pw(cw) / 2, maxW = pw(cw) * 0.9
+    c.textAlign = 'center'; c.textBaseline = 'middle'
+    // 한 줄은 [글자, 색] 조각 여러 개로 이루어진다 (진행 정도는 흰색, 학점은 노란색으로 나란히)
+    const lines: { parts: [string, string][]; size: number; alpha: number }[] = []
+    const WHITE = '#f6f3e4', YELLOW = '#ffe08a'
+    if (ck.cur) {
+      lines.push({ parts: [['지금 듣는 강의', WHITE]], size: pw(2.3), alpha: 0.8 })
+      c.font = `${pw(3.5)}px Jua, sans-serif`
+      // 강의 이름은 두 줄까지
+      const rows: string[] = []
+      let row = ''
+      for (const chr of ck.cur.title) {
+        if (c.measureText(row + chr).width > maxW && row) { rows.push(row); row = chr.trimStart() } else row += chr
+      }
+      if (row) rows.push(row)
+      if (rows.length > 2) rows.splice(1, rows.length - 1, `${rows[1].slice(0, -1)}…`)
+      for (const r of rows) lines.push({ parts: [[r, WHITE]], size: pw(3.5), alpha: 1 })
+      lines.push({ parts: [[`${ck.progress}${ck.others > 0 ? ` · 외 ${ck.others}개` : ''}   `, WHITE], [`학점 ${ck.credits}점`, YELLOW]], size: pw(2.9), alpha: 1 })
+    } else if (ck.credits > 0) {
+      lines.push({ parts: [[`학점 ${ck.credits}점`, YELLOW]], size: pw(5.6), alpha: 1 })
     }
+    const total = lines.reduce((n, l) => n + l.size * 1.2, 0)
+    let yy = py(cy0) + ph(ch) / 2 - total / 2
+    for (const l of lines) {
+      c.font = `${l.size}px Jua, sans-serif`; c.globalAlpha = l.alpha
+      const w = l.parts.reduce((n, [t]) => n + c.measureText(t).width, 0)
+      let xx = mid - w / 2
+      c.textAlign = 'left'
+      for (const [t, col] of l.parts) { c.fillStyle = col; c.fillText(t, xx, yy + (l.size * 1.2) / 2); xx += c.measureText(t).width }
+      yy += l.size * 1.2
+    }
+    c.globalAlpha = 1
   }
   if (f.kind === 'library' && L.shelves) {
     const r = seeded(f.id, 40)
@@ -327,7 +346,7 @@ export async function makePhoto(b: Building, floorId?: string): Promise<Blob> {
     }
     const line =
       f.kind === 'sns' ? `기록 ${f.record_count}개를 쌓았어요`
-      : f.kind === 'classroom' ? `강의 도장 ${b.courses.reduce((n, cs) => n + cs.stamps.length, 0)}개 · 수료 뱃지 ${b.completions.filter((x) => x.status === 'approved').length}개`
+      : f.kind === 'classroom' ? `학점 ${b.courses.reduce((n, cs) => n + cs.stamps.length, 0)}점 · 수료 뱃지 ${b.completions.filter((x) => x.status === 'approved').length}개`
       : f.kind === 'library' ? `읽은 책 ${b.readings.length}권`
       : f.kind === 'lobby' ? `좋아하는 것 ${b.taste.length}개로 채운 로비`
       : `모은 별 ${b.stars_earned}개가 뜬 옥상`
