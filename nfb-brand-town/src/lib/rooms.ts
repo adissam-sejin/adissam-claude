@@ -18,6 +18,7 @@ export interface RoomLayout {
   board?: [number, number, number, number]   // 기록 판(x, y, 폭, 높이)
   plank?: [number, number, number]           // 스크랩북 선반(x, 윗면 y, 폭)
   chalk?: [number, number, number, number]   // 칠판
+  badges?: [number, number][]                // 수료 뱃지가 걸리는 자리: 가운데 x, 가운데 y (채워지는 순서대로)
   shelves?: [number, number, number][]       // 책장 칸(x, 바닥 y, 폭)
   tinted?: boolean              // 브랜드 색으로 칠하는 부분이 있는 그림
   scale?: number                // 그림이 낮은 방(옥상)에서 물건 키를 맞추는 값
@@ -27,7 +28,11 @@ const SNS_FLOOR = [8, 21, 34, 47]
 
 export const ROOMS: Record<RoomArt, RoomLayout> = {
   lobby: { ratio: 2.5, floor: [36.5, 63.5], floorY: 4, wall: [], tinted: true },
-  classroom: { ratio: 2.5, floor: [10, 30, 50, 70, 90], floorY: 7, wall: [[9, 32], [80, 32], [22, 32], [92, 42]], chalk: [30.5, 18, 39, 39] },
+  // 강의 층은 별로 산 물건을 놓지 않는다. 수료한 강의의 뱃지가 칠판 양옆 벽에 저절로 걸린다.
+  classroom: {
+    ratio: 2.5, floor: [], floorY: 7, wall: [], chalk: [30.5, 18, 39, 39],
+    badges: [[23.5, 24], [76.5, 30], [14.5, 24], [85.5, 30], [5.5, 24], [94.5, 30], [23.5, 44], [76.5, 49], [14.5, 44], [85.5, 49], [5.5, 44], [94.5, 49], [23.5, 64], [76.5, 68], [14.5, 64], [85.5, 68], [5.5, 64], [94.5, 68]],
+  },
   library: { ratio: 2.5, floor: [10, 30, 50, 70, 90], floorY: 7, wall: [[66, 36], [79, 36], [92, 46]], shelves: [[7, 37.5, 44.5], [7, 67.5, 44.5]] },
   // 채널 방: 왼쪽은 기록 판과 선반, 오른쪽은 빈 책상. 책상 위(t)와 그 위 벽(w2, w3)을 꾸민다.
   blog: { ratio: 2.5, floor: SNS_FLOOR, floorY: 6, wall: [[46.4, 58], [69, 19], [84, 19]], table: [[62, 45.5], [76.5, 45.5], [91, 45.5]], board: [5.3, 10.5, 29.8, 39], plank: [39, 27.5, 14.5] },
@@ -66,6 +71,9 @@ export const itemHeight = (key: string, size: number, roomScale = 1) =>
   size * roomScale * (slotKind(key) === 'wall' ? 30 : slotKind(key) === 'table' ? 36 * TABLE_SCALE : 36)
 
 export const artUrl = (path: string) => `/art/${path}`
+// 뱃지 그림을 올리지 않은 강의는 이 그림으로 보여 준다.
+export const DEFAULT_BADGE = '/art/items/medal.webp'
+export const BADGE_HEIGHT = 17 // 방 높이에 대한 %
 export const roomUrl = (art: RoomArt, small = false) => artUrl(`rooms/${small ? 'sm/' : ''}${art}.webp`)
 export const maskUrl = (art: RoomArt, small = false) => artUrl(`rooms/${small ? 'sm/' : ''}${art}_mask.webp`)
 

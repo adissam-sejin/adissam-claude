@@ -1,7 +1,7 @@
 // 인증사진: 지금 건물(또는 한 층)의 모습을 4:5 그림 한 장으로 만든다.
 // 화면을 찍는 방식은 휴대폰마다 결과가 달라서, 같은 그림 조각을 캔버스에 직접 그린다.
 import type { Building, Floor } from './types'
-import { LOBBY, ROOMS, artUrl, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt } from './rooms'
+import { BADGE_HEIGHT, DEFAULT_BADGE, LOBBY, ROOMS, artUrl, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt } from './rooms'
 import { sharedUrl } from './supabase'
 import { floorNumber, floorTitle, seeded, shade } from './util'
 
@@ -99,6 +99,17 @@ async function drawRoom(c: Ctx, b: Building, f: Floor, x: number, y: number, w: 
     const album = albums ? await load(artUrl('taste/scrapbook.webp')) : null
     const [lx, ly, lw] = L.plank
     for (let i = 0; i < albums; i++) drawStanding(c, album, px(lx) + ph(17) * 0.45 + i * ph(17) * 0.85, py(ly), ph(17), pw(lw) / 3.4)
+  }
+  if (f.kind === 'classroom' && L.badges) {
+    const earned = b.completions.filter((x) => x.status === 'approved').slice(0, L.badges.length)
+    const side = ph(BADGE_HEIGHT)
+    for (let i = 0; i < earned.length; i++) {
+      const im = (await load(sharedUrl(earned[i].badge_url))) ?? (await load(DEFAULT_BADGE))
+      if (!im) continue
+      const k = Math.min(side / im.naturalWidth, side / im.naturalHeight)
+      const w = im.naturalWidth * k, hh = im.naturalHeight * k
+      c.drawImage(im, px(L.badges[i][0]) - w / 2, py(L.badges[i][1]) - hh / 2, w, hh)
+    }
   }
   if (f.kind === 'classroom' && L.chalk) {
     const stamps = Math.min(b.courses.reduce((n, cs) => n + cs.stamps.length, 0), 14)
@@ -316,7 +327,7 @@ export async function makePhoto(b: Building, floorId?: string): Promise<Blob> {
     }
     const line =
       f.kind === 'sns' ? `기록 ${f.record_count}개를 쌓았어요`
-      : f.kind === 'classroom' ? `강의 도장 ${b.courses.reduce((n, cs) => n + cs.stamps.length, 0)}개 · 수료 ${b.completions.filter((x) => x.status === 'approved').length}개`
+      : f.kind === 'classroom' ? `강의 도장 ${b.courses.reduce((n, cs) => n + cs.stamps.length, 0)}개 · 수료 뱃지 ${b.completions.filter((x) => x.status === 'approved').length}개`
       : f.kind === 'library' ? `읽은 책 ${b.readings.length}권`
       : f.kind === 'lobby' ? `좋아하는 것 ${b.taste.length}개로 채운 로비`
       : `모은 별 ${b.stars_earned}개가 뜬 옥상`

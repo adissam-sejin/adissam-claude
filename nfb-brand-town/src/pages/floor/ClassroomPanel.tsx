@@ -5,8 +5,9 @@ import { rpc } from '../../lib/api'
 import { supabase, sharedUrl } from '../../lib/supabase'
 import type { Completion, Course, MyCourse } from '../../lib/types'
 import { fmtFullDay } from '../../lib/util'
-import { makeCert } from '../../lib/cert'
-import { Loading, Sheet, Sprite } from '../../components/ui'
+import { loadCertDesign, makeCert } from '../../lib/cert'
+import { DEFAULT_BADGE } from '../../lib/rooms'
+import { Loading, Sheet } from '../../components/ui'
 
 // 2층 강의실: 내가 들은 강의를 한눈에 보고, 다시보기 강의실로 들어가고, 수료증을 모아 본다.
 export default function ClassroomPanel() {
@@ -48,6 +49,8 @@ export default function ClassroomPanel() {
   const paid = courses.filter((c) => c.kind === 'course')
   const requested = new Set(me.completions.filter((c) => c.status !== 'rejected').map((c) => c.course_id))
   const printed = certName || me.profile.nickname
+  const earned = me.completions.filter((c) => c.status === 'approved')
+  const pendingDone = me.completions.filter((c) => c.status !== 'approved')
 
   return (
     <>
@@ -94,24 +97,34 @@ export default function ClassroomPanel() {
       </section>
 
       <section className="card stack">
-        <h2>수료증 {me.completions.filter((c) => c.status === 'approved').length}장</h2>
+        <h2>수료 뱃지 {earned.length}개</h2>
+        <p className="muted small">강의를 수료하면 뱃지가 생기고 위 강의실 벽에 걸려요. 뱃지를 누르면 수료증을 볼 수 있어요.</p>
+        {earned.length === 0 && <p className="empty">아직 뱃지가 없어요. 강의를 90% 이상 들으면 저절로 생겨요.</p>}
+        {earned.length > 0 && (
+          <div className="badge-grid">
+            {earned.map((c) => (
+              <button key={c.id} className="badge-card" onClick={() => setCert(c)} aria-label={`${c.title} 수료증 보기`}>
+                <img src={sharedUrl(c.badge_url) ?? DEFAULT_BADGE} alt="" />
+                <b>{c.title}</b>
+                <span className="muted small">{fmtFullDay(c.completed_on)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {pendingDone.length > 0 && (
+          <ul className="list">
+            {pendingDone.map((c) => (
+              <li key={c.id}>
+                <span className="ico" aria-hidden>⏳</span>
+                <span className="txt"><b>{c.title}</b>{c.status === 'requested' ? '아디쌤이 확인하고 있어요' : '확인되지 않았어요'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="row between">
           <span>수료증에 들어갈 이름: <b>{printed}</b></span>
           <button className="btn small" onClick={() => { setNameInput(certName); setSheet('name') }}>이름 바꾸기</button>
         </div>
-        {me.completions.length === 0 && <p className="empty">아직 수료증이 없어요. 강의를 90% 이상 들으면 저절로 나와요.</p>}
-        <ul className="list">
-          {me.completions.map((c) => (
-            <li key={c.id}>
-              <span className="ico"><Sprite emoji={c.status === 'approved' ? (c.item?.emoji ?? '🎓') : '⏳'} image={c.status === 'approved' ? sharedUrl(c.item?.image_url) : null} /></span>
-              <span className="txt">
-                <b>{c.title}</b>
-                {c.status === 'approved' ? `${fmtFullDay(c.completed_on)} 수료` : c.status === 'requested' ? '아디쌤이 확인하고 있어요' : '확인되지 않았어요'}
-              </span>
-              {c.status === 'approved' && <button className="btn small" onClick={() => setCert(c)}>수료증 보기</button>}
-            </li>
-          ))}
-        </ul>
         <button className="btn ghost wide" onClick={() => setSheet('done')}>예전에 마친 강의 알리기</button>
       </section>
 
@@ -179,41 +192,42 @@ export default function ClassroomPanel() {
   )
 }
 
-// 수료증 한 장: 화면으로 보고, 그림으로 저장한다.
+// 수료증 한 장: 관리자가 정한 디자인대로 그린 그림을 보여 주고, 그대로 저장한다.
 function CertSheet({ cert, name, onClose }: { cert: Completion; name: string; onClose: () => void }) {
   const { toast } = useApp()
-  const [busy, setBusy] = useState(false)
+  const [img, setImg] = useState<{ blob: Blob; url: string } | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let url = ''
+    loadCertDesign()
+      .then((design) => makeCert({ no: cert.cert_no, name, course: cert.title, date: fmtFullDay(cert.completed_on) }, design))
+      .then((blob) => { url = URL.createObjectURL(blob); setImg({ blob, url }) })
+      .catch(() => setFailed(true))
+    return () => { if (url) URL.revokeObjectURL(url) }
+  }, [cert, name])
+
   const save = async () => {
-    setBusy(true)
-    try {
-      const blob = await makeCert({ no: cert.cert_no, name, course: cert.title, date: fmtFullDay(cert.completed_on) })
-      const fileName = `brandtown-certificate-${String(cert.cert_no).padStart(4, '0')}.png`
-      const file = new File([blob], fileName, { type: 'image/png' })
-      if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return } catch (e) { if ((e as Error).name === 'AbortError') return }
-      }
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url; a.download = fileName; a.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000)
-      toast('수료증을 내려받았어요.')
-    } catch {
-      toast('수료증 그림을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
-    } finally {
-      setBusy(false)
+    if (!img) return
+    const fileName = `brandtown-certificate-${String(cert.cert_no).padStart(4, '0')}.png`
+    const file = new File([img.blob], fileName, { type: 'image/png' })
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return } catch (e) { if ((e as Error).name === 'AbortError') return }
     }
+    const a = document.createElement('a')
+    a.href = img.url; a.download = fileName; a.click()
+    toast('수료증을 내려받았어요.')
   }
   return (
     <Sheet title="수료증" onClose={onClose}>
-      <div className="cert">
-        <p className="muted small">제 {String(cert.cert_no).padStart(4, '0')} 호</p>
-        <h2>수료증</h2>
-        <p className="who">{name}</p>
-        <p>위 사람은 <b>「{cert.title}」</b> 과정을<br />성실히 마쳤기에 이 증서를 드립니다.</p>
-        <p>{fmtFullDay(cert.completed_on)}</p>
-        <div className="seal">아는<br />디자이너</div>
-      </div>
-      <button className="btn primary big" disabled={busy} onClick={() => void save()}>수료증 그림으로 저장하기</button>
+      {failed && <p className="empty">수료증을 그리지 못했어요. 잠시 뒤에 다시 눌러 주세요.</p>}
+      {!img && !failed && <Loading text="수료증을 꺼내는 중이에요" />}
+      {img && (
+        <>
+          <img className="cert-preview" src={img.url} alt={`${cert.title} 수료증`} />
+          <button className="btn primary big" onClick={() => void save()}>수료증 그림으로 저장하기</button>
+          <p className="muted small center">버튼이 듣지 않으면 그림을 길게 눌러 저장해 주세요.</p>
+        </>
+      )}
     </Sheet>
   )
 }

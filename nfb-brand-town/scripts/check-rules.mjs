@@ -73,6 +73,7 @@ ok('얻는 물건(수료 메달)은 살 수 없다', (await errOf(a.c.rpc('buy_i
 ok('바닥 물건은 벽 자리에 못 놓는다', (await errOf(a.c.rpc('place_item', { p_inventory_id: buy.data.inventory_id, p_floor_id: blog.id, p_slot_key: 'w1' }))) === 'WRONG_SLOT')
 ok('작은 소품은 책상 위 자리에도 놓을 수 있다', !(await errOf(a.c.rpc('place_item', { p_inventory_id: buy.data.inventory_id, p_floor_id: blog.id, p_slot_key: 't1' }))))
 ok('바닥 자리에 놓기', !(await errOf(a.c.rpc('place_item', { p_inventory_id: buy.data.inventory_id, p_floor_id: blog.id, p_slot_key: 'f2' }))))
+ok('강의 층에는 물건을 놓을 수 없다', (await errOf(a.c.rpc('place_item', { p_inventory_id: buy.data.inventory_id, p_floor_id: bA.floors.find(f => f.kind === 'classroom').id, p_slot_key: 'f1' }))) === 'WRONG_SLOT')
 ok('남의 물건은 못 놓는다', (await errOf(b.c.rpc('place_item', { p_inventory_id: buy.data.inventory_id, p_floor_id: blog.id, p_slot_key: 'f3' }))) === 'NOT_YOURS')
 let again = (await a.c.rpc('get_building', { p_user_id: a.id })).data
 ok('놓은 물건이 다시 불러와도 남아 있다', again.floors.find(f => f.id === blog.id).placements[0]?.slot_key === 'f2')
@@ -91,7 +92,7 @@ const courses = (await a.c.from('courses').select('*')).data
 const paid = courses.find(c => c.kind === 'course'), free = courses.find(c => c.kind === 'free')
 // 내 강의 · 다시보기 · 라이브 참여 · 자동 수료
 // 검사를 여러 번 돌려도 서로 겹치지 않게, 돌릴 때마다 강의를 새로 만든다.
-const room = (await adm.c.from('courses').insert({ title: `(검사) 다시보기 강의 ${stamp}`, kind: 'course', active: true, reward_item_id: items.find(i => i.name === '수료 트로피').id }).select('*')).data[0]
+const room = (await adm.c.from('courses').insert({ title: `(검사) 다시보기 강의 ${stamp}`, kind: 'course', active: true, badge_url: 'badges/check.png', reward_item_id: items.find(i => i.name === '수료 트로피').id }).select('*')).data[0]
 const sess = (await adm.c.from('course_sessions').insert(Array.from({ length: 10 }, (_, i) => ({
   course_id: room.id, no: i + 1, title: `${i + 1}강`, video_url: 'https://youtu.be/dQw4w9WgXcQ', duration_min: 1, body: `${i + 1}강 안내`,
 }))).select('*')).data.sort((x, y) => x.no - y.no)
@@ -124,7 +125,8 @@ ok('라이브 체크마다 도장이 찍히고 별을 받는다', (await a.c.rpc
 await adm.c.rpc('admin_set_live', { p_session_id: sess[9].id, p_user_ids: [a.id], p_on: true })
 rm = (await a.c.rpc('get_course_room', { p_course_id: room.id })).data
 const invA = (await a.c.from('inventory').select('items(name)').eq('user_id', a.id)).data
-ok('9회(90%)가 되면 자동으로 수료 + 기념품 + 별', rm.completed === true && invA.some(v => v.items.name === '수료 트로피') && (await a.c.rpc('get_today')).data.balance === bal0 + 2 + 16 + 10)
+ok('9회(90%)가 되면 자동으로 수료 + 별 (물건은 주지 않는다)', rm.completed === true && !invA.some(v => v.items.name === '수료 트로피') && (await a.c.rpc('get_today')).data.balance === bal0 + 2 + 16 + 10)
+ok('수료한 강의의 뱃지 그림이 건물 정보에 들어 있다', (await b.c.rpc('get_building', { p_user_id: a.id })).data.completions.find(c => c.course_id === room.id)?.badge_url === 'badges/check.png')
 let cp = (await a.c.rpc('get_building', { p_user_id: a.id })).data.courses.find(c => c.course_id === room.id)
 ok('건물 칠판에 회차 도장 9개가 보인다', cp.stamps.length === 9)
 await adm.c.rpc('admin_set_live', { p_session_id: sess[9].id, p_user_ids: [a.id], p_on: false })
@@ -149,7 +151,9 @@ ok('일반 회원은 수료를 승인할 수 없다', (await errOf(a.c.rpc('admi
 ok('관리자가 수료 승인', !(await errOf(adm.c.rpc('admin_decide_completion', { p_id: reqId, p_approve: true }))))
 again = (await a.c.rpc('get_building', { p_user_id: a.id })).data
 const inv = (await a.c.from('inventory').select('id, source, items(name)').eq('user_id', a.id)).data
-ok('승인되면 수료 아이템이 생기고 예전 날짜가 남는다', again.completions[0]?.status === 'approved' && again.completions[0]?.completed_on === '2025-05-01' && inv.some(v => v.items.name === '수료 메달'))
+const cmPaid = again.completions.find(c => c.course_id === paid.id)
+ok('승인되면 수료가 되고 예전 날짜가 남는다 (물건은 주지 않는다)', cmPaid?.status === 'approved' && cmPaid?.completed_on === '2025-05-01' && !inv.some(v => v.items.name === '수료 메달'))
+ok('수료증 디자인은 회원이 읽을 수 있지만 바꿀 수는 없고, 관리자는 바꿀 수 있다', ((await a.c.from('app_config').select('key')).data ?? []).length === 1 && ((await a.c.from('app_config').update({ value: { title: 'x' } }).eq('key', 'certificate').select('key')).data ?? []).length === 0 && ((await adm.c.from('app_config').update({ value: {} }).eq('key', 'certificate').select('key')).data ?? []).length === 1)
 ok('한꺼번에 수료 처리(소급)', (await adm.c.rpc('admin_grant_completions', { p_course_id: paid.id, p_user_ids: [b.id], p_completed_on: '2024-11-11' })).data === 1)
 
 // 서재 · 취향 · 소식

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { Building, ChannelType, Floor, FloorKind, Placement, TownBuilding } from '../lib/types'
 import { floorNumber, floorTitle, newsInfo, seeded, shade } from '../lib/util'
-import { LOBBY, ROOMS, SLOT_LABEL, artUrl, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt, type RoomArt } from '../lib/rooms'
+import { BADGE_HEIGHT, DEFAULT_BADGE, LOBBY, ROOMS, SLOT_LABEL, artUrl, itemHeight, maskUrl, roomArt, roomUrl, slotKind, tasteArt, type RoomArt } from '../lib/rooms'
 import { sharedUrl } from '../lib/supabase'
 import { Sprite } from './ui'
 
@@ -183,11 +183,23 @@ function Overlays({ b, f, art }: { b: Building; f: Floor; art: RoomArt }) {
   }
   if (f.kind === 'classroom' && L.chalk) {
     const stamps = b.courses.reduce((n, c) => n + c.stamps.length, 0)
+    const spots = L.badges ?? []
+    const earned = b.completions.filter((c) => c.status === 'approved')
+    const more = earned.length - spots.length
     return (
-      <div className="ov ov-chalk" style={box(L.chalk)} aria-label={`강의 도장 ${stamps}개`}>
-        {Array.from({ length: Math.min(stamps, 14) }, (_, i) => <i key={i} className="stampdot" />)}
-        {stamps > 14 && <b>+{stamps - 14}</b>}
-      </div>
+      <>
+        <div className="ov ov-chalk" style={box(L.chalk)} aria-label={`강의 도장 ${stamps}개`}>
+          {Array.from({ length: Math.min(stamps, 14) }, (_, i) => <i key={i} className="stampdot" />)}
+          {stamps > 14 && <b>+{stamps - 14}</b>}
+        </div>
+        {earned.slice(0, spots.length).map((c, i) => (
+          <span key={c.id} className="ov ov-badge" style={{ left: pct(spots[i][0]), top: pct(spots[i][1]), height: pct(BADGE_HEIGHT) }}>
+            {more > 0 && i === spots.length - 1
+              ? <b className="badge-more">+{more + 1}</b>
+              : <img src={sharedUrl(c.badge_url) ?? DEFAULT_BADGE} alt={`${c.title} 수료 뱃지`} draggable={false} />}
+          </span>
+        ))}
+      </>
     )
   }
   if (f.kind === 'library' && L.shelves) {

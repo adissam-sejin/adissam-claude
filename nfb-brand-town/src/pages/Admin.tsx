@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp, useRun } from '../ctx'
 import { CourseRooms } from './admin/CourseRooms'
+import { CertDesignAdmin } from './admin/CertDesign'
+import { DEFAULT_BADGE } from '../lib/rooms'
 import { rpc, shrinkImage, removeMemberFiles } from '../lib/api'
 import { supabase, sharedUrl } from '../lib/supabase'
 import type { Book, Course, Item } from '../lib/types'
@@ -25,7 +27,7 @@ export default function Admin() {
       {tab === '요약' && <Summary />}
       {tab === '회원' && <Members />}
       {tab === '수강' && <CourseRooms />}
-      {tab === '수료' && <Completions />}
+      {tab === '수료' && <><Completions /><CertDesignAdmin /></>}
       {tab === '광장' && <PlazaAdmin />}
       {tab === '소식' && <NewsAdmin />}
       {tab === '강의' && <Courses />}
@@ -127,7 +129,7 @@ function Completions() {
     run(async () => {
       await rpc('admin_decide_completion', { p_id: r.id, p_approve: ok, p_completed_on: dates[r.id] || r.completed_on || null })
       reload()
-      toast(ok ? '수료를 확인했어요. 기념품이 놓였어요.' : '돌려보냈어요.')
+      toast(ok ? '수료를 확인했어요. 뱃지와 수료증이 나갔어요.' : '돌려보냈어요.')
     })
 
   return (
@@ -148,7 +150,7 @@ function Completions() {
       </section>
       <section className="card stack">
         <h2>한꺼번에 수료 처리</h2>
-        <p className="muted small">예전에 강의를 마친 분들께 수료 기념품을 한 번에 드릴 때 써요.</p>
+        <p className="muted small">예전에 강의를 마친 분들께 수료 뱃지와 수료증을 한 번에 드릴 때 써요.</p>
         <label className="field">강의
           <select className="input" value={course} onChange={(e) => { setCourse(e.target.value); setPicked(new Set()) }}>
             <option value="">강의를 골라 주세요</option>
@@ -177,7 +179,7 @@ function Completions() {
             const n = await rpc<number>('admin_grant_completions', { p_course_id: course, p_user_ids: [...picked], p_completed_on: date || null })
             setPicked(new Set())
             reload()
-            toast(`${n}명에게 수료 기념품을 드렸어요.`)
+            toast(`${n}명을 수료 처리했어요.`)
           })}>
           {picked.size}명 수료 처리하기
         </button>
@@ -195,7 +197,7 @@ function Completions() {
               </span>
               {revoke === r.id ? (
                 <button className="btn danger small" disabled={busy}
-                  onClick={() => run(async () => { await rpc('admin_revoke_completion', { p_id: r.id }); setRevoke(''); reload(); toast('수료를 취소했어요. 기념품과 별은 그대로 있어요.') })}>
+                  onClick={() => run(async () => { await rpc('admin_revoke_completion', { p_id: r.id }); setRevoke(''); reload(); toast('수료를 취소했어요. 뱃지와 수료증이 사라져요. 받은 별은 그대로 있어요.') })}>
                   정말 취소
                 </button>
               ) : (
@@ -256,18 +258,30 @@ function Courses() {
   const { toast, fail } = useApp()
   const [busy, run] = useRun()
   const [rows, reload] = useLoad(async () => (await supabase.from('courses').select('*').order('sort').order('title')).data as Course[])
-  const [items] = useLoad(async () => (await supabase.from('items').select('*').eq('source', 'reward').order('sort')).data as Item[])
   const [q, setQ] = useState('')
   const [onlyShown, setOnlyShown] = useState(false)
   const [title, setTitle] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-  if (!rows || !items) return <Loading />
+  if (!rows) return <Loading />
 
   const patch = (id: string, v: Partial<Course>) =>
     run(async () => {
       const { error } = await supabase.from('courses').update(v).eq('id', id)
       if (error) return fail(error)
       reload()
+    })
+  const uploadBadge = (c: Course, file: File | undefined) =>
+    run(async () => {
+      if (!file) return
+      // 뱃지 그림은 투명 배경을 살려야 해서 줄이지 않고 그대로 올린다.
+      const ext = file.name.split('.').pop()?.toLowerCase() ?? 'png'
+      const path = `badges/${crypto.randomUUID()}.${ext}`
+      const up = await supabase.storage.from('shared').upload(path, file, { contentType: file.type })
+      if (up.error) return fail(up.error)
+      const { error } = await supabase.from('courses').update({ badge_url: path }).eq('id', c.id)
+      if (error) return fail(error)
+      reload()
+      toast('뱃지 그림을 올렸어요.')
     })
   const shown = rows.filter((c) => c.active).length
   const list = rows.filter((c) => (!onlyShown || c.active) && (!q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase())))
@@ -279,7 +293,7 @@ function Courses() {
           <h2>눈보라피팅룸 강의 {rows.length}개</h2>
           <span className="muted">수강생에게 보이는 강의 {shown}개</span>
         </div>
-        <p className="muted small">체크한 강의만 회원에게 보여요. 회차와 다시보기, 수강생, 라이브 참여는 「수강」 탭에서 넣어요. 유료 강의는 수료 기념품을 정할 수 있어요.</p>
+        <p className="muted small">체크한 강의만 회원에게 보여요. 회차와 다시보기, 수강생, 라이브 참여는 「수강」 탭에서 넣어요. [자세히]를 누르면 수료 뱃지 그림을 올릴 수 있어요.</p>
         <input className="input" placeholder="강의 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="check"><input type="checkbox" checked={onlyShown} onChange={(e) => setOnlyShown(e.target.checked)} /><span>보이는 강의만 보기</span></label>
         <ul className="list">
@@ -297,16 +311,17 @@ function Courses() {
                     <button className={`chip${c.kind === 'course' ? ' on' : ''}`} disabled={busy} onClick={() => patch(c.id, { kind: 'course' })}>유료 강의</button>
                     <button className={`chip${c.kind === 'free' ? ' on' : ''}`} disabled={busy} onClick={() => patch(c.id, { kind: 'free' })}>무료특강</button>
                   </div>
-                  {c.kind === 'course' && (
-                    <>
-                      <label className="field">수료 기념품
-                        <select className="input" value={c.reward_item_id ?? ''} disabled={busy} onChange={(e) => patch(c.id, { reward_item_id: e.target.value || null })}>
-                          <option value="">없음</option>
-                          {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-                        </select>
-                      </label>
-                    </>
-                  )}
+                  <div className="stack" style={{ gap: 8 }}>
+                    <b>수료 뱃지 그림</b>
+                    <div className="row">
+                      <img className="badge-thumb" src={sharedUrl(c.badge_url) ?? DEFAULT_BADGE} alt="" />
+                      <span className="muted small grow">{c.badge_url ? '이 강의를 수료하면 이 뱃지가 강의실 벽에 걸려요.' : '아직 올린 그림이 없어서 기본 메달로 보여요.'}</span>
+                    </div>
+                    <input className="input" type="file" accept="image/png,image/webp" disabled={busy} aria-label={`${c.title} 뱃지 그림 올리기`}
+                      onChange={(e) => uploadBadge(c, e.target.files?.[0])} />
+                    <p className="muted small">배경이 투명한 정사각형 그림(PNG, 500×500쯤)이 가장 예뻐요.</p>
+                    {c.badge_url && <button className="btn ghost small" disabled={busy} onClick={() => patch(c.id, { badge_url: null })}>올린 그림 빼기</button>}
+                  </div>
                   <label className="check"><input type="checkbox" checked={c.stamp_open} disabled={busy} onChange={(e) => patch(c.id, { stamp_open: e.target.checked })} /><span>지금 도장을 받을 수 있게 열어 두기</span></label>
                 </div>
               )}

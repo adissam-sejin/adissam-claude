@@ -265,6 +265,9 @@ button.stamp { padding: 0; }
 .ov-plank b { align-self: center; margin-left: 4%; background: rgba(51, 36, 28, 0.8); color: #fff; border-radius: 999px; padding: 0 1.4cqw; font-size: max(11px, 2.4cqw); }
 .ov-chalk { display: flex; flex-wrap: wrap; gap: 1.2cqw; align-content: center; justify-content: center; align-items: center; padding: 1.5cqw; }
 .ov-chalk b { color: #fff; font-size: max(11px, 2.6cqw); }
+.ov-badge { position: absolute; transform: translate(-50%, -50%); aspect-ratio: 1; display: grid; place-items: center; z-index: 3; }
+.ov-badge img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0.5cqw 0.4cqw rgba(60, 30, 10, 0.35)); user-select: none; }
+.badge-more { width: 86%; height: 86%; border-radius: 50%; background: #fff7ea; border: 0.5cqw solid var(--brand); color: var(--ink); display: grid; place-items: center; font-family: var(--display); font-weight: 400; font-size: 3.4cqw; }
 .stampdot { width: 5.4cqw; height: 5.4cqw; border-radius: 50%; background: #fff3e6; border: 0.6cqw solid var(--brand); box-shadow: inset 0 0 0 0.45cqw #fff3e6, inset 0 0 0 0.85cqw var(--brand); transform: rotate(-8deg); }
 .ov-shelf { display: flex; align-items: flex-end; gap: 0.6%; padding: 0 1%; }
 .ov-shelf img { width: auto; max-width: 7.2%; object-fit: contain; object-position: bottom; }
@@ -522,6 +525,16 @@ button.shared-name { border: 0; cursor: pointer; min-height: 40px; padding: 4px 
 .mark { min-width: 44px; padding: 2px 6px; border-radius: 10px; border: 1.5px solid var(--line); background: #fff; text-align: center; font-size: 0.9rem; display: grid; line-height: 1.25; color: var(--sub); }
 .mark small { font-size: 0.72rem; color: var(--sub); }
 .mark.on { background: #e6f5ec; border-color: #9ed3b4; color: var(--ink); }
+
+/* ── 수료 뱃지 · 수료증 ── */
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.badge-card { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 8px; display: grid; justify-items: center; gap: 4px; text-align: center; cursor: pointer; font: inherit; color: inherit; min-height: 48px; }
+.badge-card img { width: 84px; height: 84px; object-fit: contain; }
+.badge-card b { font-size: 0.95rem; line-height: 1.3; overflow-wrap: anywhere; }
+.badge-thumb { width: 64px; height: 64px; object-fit: contain; flex: none; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 4px; }
+.cert-preview { width: 100%; max-width: 420px; justify-self: center; display: block; margin: 0 auto; border-radius: 8px; box-shadow: 0 6px 18px rgba(60, 30, 10, 0.25); }
+.color-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.color-row input[type=color] { padding: 4px; height: 56px; }
 
 /* ── 내 강의 ── */
 .mycourse { background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 8px; }

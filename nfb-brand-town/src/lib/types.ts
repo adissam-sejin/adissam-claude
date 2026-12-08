@@ -67,6 +67,7 @@ export interface Completion {
   title: string
   completed_on: string | null
   status: 'requested' | 'approved' | 'rejected'
+  badge_url: string | null
   item: { name: string; emoji: string | null; image_url: string | null } | null
 }
 
@@ -205,6 +206,7 @@ export interface Course {
   thumbnail_url: string | null
   product_url: string | null
   reward_item_id: string | null
+  badge_url: string | null
   stamp_open: boolean
   active: boolean
   sort: number
