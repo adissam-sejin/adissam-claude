@@ -183,5 +183,32 @@ ok('로그인 없이는 표를 읽을 수 없다', ((await anon.from('profiles')
 ok('로그인 없이는 회원 동작을 부를 수 없다', !!(await errOf(anon.rpc('get_town'))))
 ok('월요일 요약은 관리자만', (await errOf(a.c.rpc('admin_summary'))) === 'NOT_ADMIN' && !!(await adm.c.rpc('admin_summary')).data)
 
+// 이용 기간
+const dayOf = (iso, add) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + add); return d.toISOString().slice(0, 10) }
+const todayK = (await b.c.rpc('get_today')).data.today
+const bBlog = (await b.c.rpc('get_building', { p_user_id: b.id })).data.floors.find(f => f.kind === 'sns')
+ok('기간을 정하지 않은 회원은 제한 없이 쓴다', (await b.c.rpc('get_today')).data.expired === false && (await b.c.rpc('get_today')).data.member_until === null)
+ok('일반 회원은 이용 기간을 바꿀 수 없다', (await errOf(b.c.rpc('admin_set_member_until', { p_user_ids: [b.id], p_until: dayOf(todayK, 365) }))) === 'NOT_ADMIN' && (await errOf(b.c.rpc('admin_extend_members', { p_user_ids: [b.id], p_months: 12 }))) === 'NOT_ADMIN')
+ok('관리자가 이용 기간을 날짜로 정한다', (await adm.c.rpc('admin_set_member_until', { p_user_ids: [b.id], p_until: dayOf(todayK, -1) })).data === 1)
+const tdB = (await b.c.rpc('get_today')).data
+ok('기간이 끝나면 끝났다고 알려 준다', tdB.expired === true && tdB.member_until === dayOf(todayK, -1))
+ok('기간이 끝나면 새 기록을 남길 수 없다', (await errOf(b.c.rpc('add_record', { p_floor_id: bBlog.id, p_input_type: 'check' }))) === 'EXPIRED')
+ok('기간이 끝나면 다시보기 강의실에 들어갈 수 없다', (await errOf(b.c.rpc('get_course_room', { p_course_id: room.id }))) === 'EXPIRED')
+ok('기간이 끝나도 내 건물은 볼 수 있고 마을에도 그대로 있다', !!(await b.c.rpc('get_building', { p_user_id: b.id })).data?.profile && (await a.c.rpc('get_town')).data.buildings.some(x => x.id === b.id))
+ok('남의 이용 기간은 볼 수 없다', ((await a.c.from('memberships').select('*')).data ?? []).length === 0 && ((await b.c.from('memberships').select('*')).data ?? []).length === 1)
+ok('끝난 회원을 1개월 늘리면 오늘부터 한 달', (await adm.c.rpc('admin_extend_members', { p_user_ids: [b.id], p_months: 1 })).data === 1 && (await b.c.rpc('get_today')).data.expired === false)
+const u1 = (await b.c.rpc('get_today')).data.member_until
+await adm.c.rpc('admin_extend_members', { p_user_ids: [b.id], p_months: 1 })
+const u2 = (await b.c.rpc('get_today')).data.member_until
+ok('남은 기간이 있으면 그 뒤에 이어 붙는다', u1 > todayK && u2 > u1)
+ok('다시 쓸 수 있게 되면 기록이 남는다', !(await errOf(b.c.rpc('add_record', { p_floor_id: bBlog.id, p_input_type: 'check' }))))
+const mem = (await adm.c.rpc('admin_members')).data
+ok('관리자 회원 목록에 이용 기간이 나온다', mem.find(x => x.id === b.id).member_until === u2 && mem.find(x => x.id === a.id).member_until === null)
+await adm.c.rpc('admin_set_member_until', { p_user_ids: [adm.id], p_until: dayOf(todayK, -30) })
+ok('관리자는 기간이 지나도 막히지 않는다', (await adm.c.rpc('get_today')).data.expired === false)
+ok('기간 제한을 없앨 수 있다', (await adm.c.rpc('admin_set_member_until', { p_user_ids: [b.id, adm.id], p_until: null })).data === 2 && (await b.c.rpc('get_today')).data.member_until === null)
+const sm = (await adm.c.rpc('admin_summary')).data
+ok('월요일 요약에 기간이 끝난 회원 수가 나온다', typeof sm.expired_members === 'number' && typeof sm.expiring_members === 'number')
+
 for (const [s, n, e] of results) console.log(`${s}  ${n}${e ? '  (' + e + ')' : ''}`)
 console.log(`\n${results.filter(r => r[0] === '통과').length} / ${results.length} 통과`)

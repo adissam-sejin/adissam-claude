@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import { BuildingView } from '../components/Building'
 import { RecordSheet } from '../components/RecordSheet'
 import { Guide } from '../components/Guide'
-import { channelInfo, floorTitle, fmtDay } from '../lib/util'
+import { channelInfo, daysBetween, floorTitle, fmtDay } from '../lib/util'
 
 export default function TodayPage() {
   const { me, today, reload, toast } = useApp()
@@ -81,6 +81,12 @@ export default function TodayPage() {
           )}
           <button className="btn wide" onClick={() => setGuide(true)}>⭐ 별·도장·학점은 어떻게 받나요?</button>
         </section>
+
+        {!today.expired && today.member_until && daysBetween(today.today, today.member_until) <= 7 && (
+          <section className="card tight">
+            <p><span aria-hidden>⏰</span> 이용 기간이 <b>{daysBetween(today.today, today.member_until) === 0 ? '오늘까지' : `${daysBetween(today.today, today.member_until)}일 남았어요`}</b> ({fmtDay(today.member_until)}까지). 이어서 쓰려면 아디쌤에게 알려 주세요.</p>
+          </section>
+        )}
 
         {today.recent_cheers.length > 0 && (
           <section className="card tight">

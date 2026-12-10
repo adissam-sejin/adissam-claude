@@ -4,6 +4,7 @@ import { useApp } from './ctx'
 import { configured } from './lib/supabase'
 import { Loading, Stars, TabBar } from './components/ui'
 import { Guide } from './components/Guide'
+import { fmtFullDay } from './lib/util'
 import Start from './pages/Start'
 import Onboard from './pages/Onboard'
 import TodayPage from './pages/Today'
@@ -79,6 +80,11 @@ export default function App() {
         </div>
       </header>
       {guide && <Guide goal={me?.week.goal ?? 3} onClose={() => setGuide(false)} />}
+      {today?.expired && (
+        <div className="expired-bar" role="status">
+          <b>이용 기간이 {today.member_until ? `${fmtFullDay(today.member_until)}에 ` : ''}끝났어요.</b> 건물과 기록은 그대로 남아 있어요. 새로 기록하거나 다시보기를 보려면 아디쌤에게 알려 주세요.
+        </div>
+      )}
       <Routes>
         <Route path="/" element={<TodayPage />} />
         <Route path="/building" element={<MyBuilding />} />

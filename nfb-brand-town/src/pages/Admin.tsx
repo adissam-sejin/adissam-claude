@@ -7,7 +7,7 @@ import { DEFAULT_BADGE } from '../lib/rooms'
 import { rpc, shrinkImage, removeMemberFiles } from '../lib/api'
 import { supabase, sharedUrl } from '../lib/supabase'
 import type { Book, Course, Item } from '../lib/types'
-import { fmtDay, fmtFullDay, newsInfo } from '../lib/util'
+import { daysBetween, fmtDay, fmtFullDay, newsInfo } from '../lib/util'
 import { Loading, Sprite } from '../components/ui'
 import { SHELF_FLOORS, type Exhibition, type PlazaNote, type ShelfBook, type TownPost, type Work } from './Place'
 
@@ -69,7 +69,7 @@ function CopyBox({ title, text }: { title: string; text: string }) {
 
 interface SummaryData {
   last_week_start: string; members: number; achieved: number; active_last_week: number; records_last_week: number
-  first_stopped: string[]; long_stopped: string[]; pending_completions: number; pending_enrollments: number; news_waiting: number; this_week_records: number
+  first_stopped: string[]; long_stopped: string[]; pending_completions: number; pending_enrollments: number; expired_members: number; expiring_members: number; news_waiting: number; this_week_records: number
 }
 
 function Summary() {
@@ -88,6 +88,8 @@ function Summary() {
             <tr><th>기록을 남긴 분</th><td>{s.active_last_week}명 · 기록 {s.records_last_week}개</td></tr>
             <tr><th>처음 멈춘 분</th><td>{s.first_stopped.length}명{s.first_stopped.length ? ` — ${s.first_stopped.join(', ')}` : ''}</td></tr>
             <tr><th>2주 이상 멈춘 분</th><td>{s.long_stopped.length}명{s.long_stopped.length ? ` — ${s.long_stopped.join(', ')}` : ''}</td></tr>
+            <tr><th>이용 기간이 끝난 회원</th><td>{s.expired_members}명</td></tr>
+            <tr><th>7일 안에 끝나는 회원</th><td>{s.expiring_members}명</td></tr>
             <tr><th>수강 확인 대기</th><td>{s.pending_enrollments}건</td></tr>
             <tr><th>수료 확인 대기</th><td>{s.pending_completions}건</td></tr>
             <tr><th>소개를 기다리는 소식</th><td>{s.news_waiting}건</td></tr>
@@ -838,41 +840,116 @@ function PlazaAdmin() {
 interface Member {
   id: string; nickname: string; brand_name: string; brand_color: string; role: 'member' | 'admin'; plot_no: number
   created_at: string; is_me: boolean; floors: number; records: number; last_record: string | null; stamps: number; balance: number
+  member_until: string | null
 }
 
+// 이용 기간을 한 줄로: 끝남 / 며칠 남음 / 제한 없음
+function periodOf(m: { member_until: string | null; role: string }, today: string): { text: string; cls: string; state: 'none' | 'ok' | 'soon' | 'end' } {
+  if (m.role === 'admin') return { text: '관리자 · 기간과 상관없이 써요', cls: '', state: 'none' }
+  if (!m.member_until) return { text: '이용 기간: 제한 없음', cls: '', state: 'none' }
+  const left = daysBetween(today, m.member_until)
+  if (left < 0) return { text: `이용 기간 끝남 (${fmtFullDay(m.member_until)})`, cls: ' end', state: 'end' }
+  if (left <= 7) return { text: `이용 기간: ${fmtFullDay(m.member_until)}까지 · ${left === 0 ? '오늘까지' : `${left}일 남음`}`, cls: ' soon', state: 'soon' }
+  return { text: `이용 기간: ${fmtFullDay(m.member_until)}까지 · ${left}일 남음`, cls: '', state: 'ok' }
+}
+
+const MONTHS: [number, string][] = [[1, '1개월'], [3, '3개월'], [6, '6개월'], [12, '1년']]
+
 function Members() {
-  const { toast } = useApp()
+  const { toast, today } = useApp()
   const [busy, run] = useRun()
   const [rows, reload] = useLoad(() => rpc<Member[]>('admin_members'))
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState<{ id: string; what: 'stars' | 'remove' } | null>(null)
+  const [open, setOpen] = useState<{ id: string; what: 'stars' | 'remove' | 'period' } | null>(null)
   const [amount, setAmount] = useState('5')
   const [note, setNote] = useState('')
+  const [filter, setFilter] = useState<'all' | 'soon' | 'end'>('all')
+  const [many, setMany] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [until, setUntil] = useState('')
   if (!rows) return <Loading />
+  const day = today?.today ?? new Date().toISOString().slice(0, 10)
   const word = q.trim().toLowerCase()
-  const shown = word ? rows.filter((m) => `${m.nickname} ${m.brand_name}`.toLowerCase().includes(word)) : rows
+  const count = { soon: rows.filter((m) => periodOf(m, day).state === 'soon').length, end: rows.filter((m) => periodOf(m, day).state === 'end').length }
+  const shown = rows.filter((m) => (!word || `${m.nickname} ${m.brand_name}`.toLowerCase().includes(word)) && (filter === 'all' || periodOf(m, day).state === filter))
   const n = Number(amount)
+  const extend = (ids: string[], months: number, label: string) =>
+    run(async () => {
+      await rpc('admin_extend_members', { p_user_ids: ids, p_months: months })
+      setOpen(null); setPicked(new Set()); reload()
+      toast(`${ids.length}명의 이용 기간을 ${label} 늘렸어요.`)
+    })
+  const setDate = (ids: string[], date: string | null) =>
+    run(async () => {
+      await rpc('admin_set_member_until', { p_user_ids: ids, p_until: date })
+      setOpen(null); setPicked(new Set()); setUntil(''); reload()
+      toast(date ? `${ids.length}명의 이용 기간을 ${fmtFullDay(date)}까지로 정했어요.` : `${ids.length}명의 기간 제한을 없앴어요.`)
+    })
+  const members = shown.filter((m) => m.role !== 'admin')
   return (
     <section className="card stack">
       <div className="row between">
         <h2>회원 {rows.length}명</h2>
         <button className="btn small" onClick={reload}>새로 고침</button>
       </div>
-      <p className="muted small">가입한 순서대로 보여요. 이름과 활동 숫자만 보이고, 이메일이나 연락처는 모으지 않아요.</p>
+      <p className="muted small">가입한 순서대로 보여요. 이름과 활동 숫자만 보이고, 이메일이나 연락처는 모으지 않아요. 회비를 받으면 [이용 기간]에서 기간을 늘려 주세요. 기간이 끝나도 건물과 기록은 그대로 남고, 새 활동만 멈춰요.</p>
+      <div className="chips" role="tablist" aria-label="회원 걸러 보기">
+        <button className={`chip${filter === 'all' ? ' on' : ''}`} role="tab" aria-selected={filter === 'all'} onClick={() => setFilter('all')}>모두 {rows.length}</button>
+        <button className={`chip${filter === 'soon' ? ' on' : ''}`} role="tab" aria-selected={filter === 'soon'} onClick={() => setFilter('soon')}>7일 안에 끝남 {count.soon}</button>
+        <button className={`chip${filter === 'end' ? ' on' : ''}`} role="tab" aria-selected={filter === 'end'} onClick={() => setFilter('end')}>끝남 {count.end}</button>
+      </div>
+      <button className="btn wide" onClick={() => { setMany(!many); setPicked(new Set()) }}>{many ? '여러 명 고르기 끝내기' : '여러 명의 이용 기간을 한꺼번에 정하기'}</button>
+      {many && (
+        <div className="pick-bar">
+          <div className="row between">
+            <b>{picked.size}명 골랐어요</b>
+            <button className="btn small" onClick={() => setPicked(picked.size === members.length ? new Set() : new Set(members.map((m) => m.id)))}>{picked.size === members.length && members.length > 0 ? '모두 풀기' : '보이는 회원 모두 고르기'}</button>
+          </div>
+          <div className="chips">
+            {MONTHS.map(([mo, label]) => <button key={mo} className="btn small" disabled={busy || picked.size === 0} onClick={() => extend([...picked], mo, label)}>{label} 늘리기</button>)}
+          </div>
+          <div className="row">
+            <input className="input grow" type="date" value={until} onChange={(e) => setUntil(e.target.value)} aria-label="이 날짜까지" />
+            <button className="btn small" disabled={busy || picked.size === 0 || !until} onClick={() => setDate([...picked], until)}>이 날짜까지</button>
+          </div>
+        </div>
+      )}
       {rows.length > 8 && <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름이나 간판으로 찾기" />}
       {shown.length === 0 && <p className="empty">찾는 회원이 없어요.</p>}
       <ul className="list">
         {shown.map((m) => (
           <li key={m.id}>
+            {many && m.role !== 'admin' && (
+              <input className="mem-check" type="checkbox" checked={picked.has(m.id)} aria-label={`${m.nickname} 고르기`}
+                onChange={(e) => { const s = new Set(picked); if (e.target.checked) s.add(m.id); else s.delete(m.id); setPicked(s) }} />
+            )}
             <span className="mem-dot" style={{ background: m.brand_color }} aria-hidden />
             <span className="txt">
               <b>{m.nickname}{m.role === 'admin' ? ' (관리자)' : ''}{m.is_me ? ' · 나' : ''}</b>
               {m.brand_name || '간판 없음'} · {fmtFullDay(m.created_at)} 가입
               <span className="mem-nums">층 {m.floors} · 기록 {m.records} · 도장 {m.stamps} · 별 {m.balance}{m.last_record ? ` · 마지막 기록 ${fmtDay(m.last_record)}` : ' · 아직 기록 없음'}</span>
+              <span className={`mem-period${periodOf(m, day).cls}`}>{periodOf(m, day).text}</span>
             </span>
             <Link className="btn ghost small" to={`/visit/${m.id}`}>건물 보기</Link>
+            {m.role !== 'admin' && <button className="btn small" onClick={() => { setOpen(open?.id === m.id && open.what === 'period' ? null : { id: m.id, what: 'period' }); setUntil(m.member_until ?? '') }}>이용 기간</button>}
             <button className="btn ghost small" onClick={() => { setOpen(open?.id === m.id && open.what === 'stars' ? null : { id: m.id, what: 'stars' }); setAmount('5'); setNote('') }}>별 주기</button>
             {!m.is_me && <button className="btn ghost small" onClick={() => setOpen(open?.id === m.id && open.what === 'remove' ? null : { id: m.id, what: 'remove' })}>내보내기</button>}
+            {open?.id === m.id && open.what === 'period' && (
+              <div className="mem-act stack">
+                <b>{m.nickname}님의 이용 기간</b>
+                <p className="muted small">{periodOf(m, day).text}. 늘리면 남은 기간 뒤에 이어 붙고, 이미 끝났거나 기간이 없던 회원은 오늘부터 세요.</p>
+                <div className="chips">
+                  {MONTHS.map(([mo, label]) => <button key={mo} className="btn primary small" disabled={busy} onClick={() => extend([m.id], mo, label)}>{label} 늘리기</button>)}
+                </div>
+                <label className="field">날짜로 정하기 (이 날까지 쓸 수 있어요)
+                  <input className="input" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+                </label>
+                <div className="row">
+                  <button className="btn grow" disabled={busy || !until} onClick={() => setDate([m.id], until)}>이 날짜까지로 정하기</button>
+                  <button className="btn ghost grow" disabled={busy || !m.member_until} onClick={() => setDate([m.id], null)}>기간 제한 없애기</button>
+                </div>
+              </div>
+            )}
             {open?.id === m.id && open.what === 'stars' && (
               <div className="mem-act stack">
                 <label className="field">별 몇 개를 줄까요?<input className="input" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ''))} /></label>

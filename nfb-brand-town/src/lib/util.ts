@@ -123,3 +123,8 @@ export function josa(word: string, withFinal: string, withoutFinal: string): str
   if (code < 0xac00 || code > 0xd7a3) return `${word}${withoutFinal}`
   return `${word}${(code - 0xac00) % 28 === 0 ? withoutFinal : withFinal}`
 }
+
+// 두 날짜(YYYY-MM-DD) 사이의 날 수. b 가 a 보다 뒤면 양수.
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b.slice(0, 10)}T00:00:00Z`) - Date.parse(`${a.slice(0, 10)}T00:00:00Z`)) / 86400000)
+}

@@ -154,6 +154,8 @@ export interface Today {
   stamp_weeks: string[]
   recent_cheers: { from: string; day: string }[]
   pending_completions: number
+  member_until: string | null   // 이용 기간이 끝나는 날 (없으면 기간 제한 없음)
+  expired: boolean              // 이용 기간이 끝났는지
 }
 
 export interface TownBuilding {

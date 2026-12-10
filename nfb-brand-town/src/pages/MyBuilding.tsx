@@ -10,10 +10,10 @@ import { PhotoSheet } from '../components/PhotoSheet'
 import { isStandalone, showInstallGuide } from '../lib/install'
 import type { ChannelType, InventoryRow } from '../lib/types'
 import { SLOT_LABEL, slotKind } from '../lib/rooms'
-import { floorNumber, floorTitle } from '../lib/util'
+import { floorNumber, floorTitle, fmtFullDay } from '../lib/util'
 
 export default function MyBuilding() {
-  const { me, signOut } = useApp()
+  const { me, today, signOut } = useApp()
   const nav = useNavigate()
   const [sheet, setSheet] = useState<null | 'floor' | 'edit' | 'share' | 'photo' | 'leave' | 'things'>(null)
   if (!me) return null
@@ -47,6 +47,11 @@ export default function MyBuilding() {
           <button className="btn wide" onClick={() => setSheet('share')}>내 건물 보여주기</button>
           {!isStandalone() && <button className="btn wide" onClick={showInstallGuide}>📱 홈 화면에 앱으로 저장하기</button>}
         </section>
+        {today?.member_until && (
+          <section className="card tight">
+            <p className="muted">{today.expired ? `이용 기간이 ${fmtFullDay(today.member_until)}에 끝났어요.` : `이용 기간: ${fmtFullDay(today.member_until)}까지`}</p>
+          </section>
+        )}
         <section className="card tight row between">
           <span className="muted">{p.nickname}님으로 들어와 있어요</span>
           <button className="btn small" onClick={() => void signOut()}>로그아웃</button>
