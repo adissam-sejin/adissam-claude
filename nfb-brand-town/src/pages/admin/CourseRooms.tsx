@@ -5,7 +5,7 @@ import { rpc } from '../../lib/api'
 import { supabase } from '../../lib/supabase'
 import type { Course } from '../../lib/types'
 import { fmtDay } from '../../lib/util'
-import { loadYouTube, youtubeId } from '../../lib/youtube'
+import { playlistId, playlistVideoIds, videoInfos, youtubeId } from '../../lib/youtube'
 import { Loading } from '../../components/ui'
 
 interface Req { user_id: string; course_id: string; created_at: string; profiles: { nickname: string }; courses: { title: string } }
@@ -14,36 +14,9 @@ interface Student { id: string; nickname: string; completed: boolean; progress: 
 interface Board { sessions: BoardSession[]; students: Student[]; others: { id: string; nickname: string }[] }
 
 // 유튜브 영상의 길이(분)를 알아낸다. 못 알아내면 null.
-async function fetchMinutes(videoId: string): Promise<number | null> {
-  try {
-    const YT = await loadYouTube()
-    const el = document.createElement('div')
-    el.style.cssText = 'position:fixed;left:-9999px;top:0;width:200px;height:120px'
-    document.body.appendChild(el)
-    const inner = document.createElement('div')
-    el.appendChild(inner)
-    return await new Promise<number | null>((resolve) => {
-      let tries = 0
-      const finish = (v: number | null) => { try { p.destroy() } catch { /* 이미 없음 */ } el.remove(); resolve(v) }
-      const p = new YT.Player(inner, {
-        videoId, host: 'https://www.youtube-nocookie.com',
-        events: {
-          onReady: () => {
-            const t = window.setInterval(() => {
-              const d = p.getDuration?.() ?? 0
-              if (d > 0) { window.clearInterval(t); finish(Math.max(1, Math.round(d / 60))) }
-              else if (++tries > 20) { window.clearInterval(t); finish(null) }
-            }, 250)
-          },
-          onError: () => finish(null),
-        },
-      })
-      window.setTimeout(() => finish(null), 12000)
-    })
-  } catch {
-    return null
-  }
-}
+const fetchMinutes = async (videoId: string) => (await videoInfos([videoId]))[0]?.minutes ?? null
+
+interface BulkRow { id: string; title: string; minutes: number | null }
 
 const EMPTY = { id: '', no: 1, title: '', video_url: '', duration_min: '', live_on: '', body: '' }
 
@@ -61,6 +34,11 @@ export function CourseRooms() {
   const [showOthers, setShowOthers] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [confirmDel, setConfirmDel] = useState('')
+  // 유튜브에서 한꺼번에 넣기
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkText, setBulkText] = useState('')
+  const [bulkRows, setBulkRows] = useState<BulkRow[] | null>(null)
+  const [bulkNote, setBulkNote] = useState('')
 
   const loadReqs = useCallback(async () => {
     const { data } = await supabase.from('enrollments').select('user_id,course_id,created_at, profiles(nickname), courses(title)').eq('status', 'requested').order('created_at')
@@ -74,7 +52,7 @@ export function CourseRooms() {
     void loadReqs()
     void supabase.from('courses').select('*').eq('active', true).order('sort').order('title').then(({ data }) => setCourses((data ?? []) as Course[]))
   }, [loadReqs])
-  useEffect(() => { setBoard(null); setForm(null); setPicked(new Set()); setLiveNo(''); void loadBoard(course).catch(fail) }, [course, loadBoard, fail])
+  useEffect(() => { setBoard(null); setForm(null); setPicked(new Set()); setLiveNo(''); setBulkOpen(false); setBulkRows(null); setBulkText(''); setBulkNote(''); void loadBoard(course).catch(fail) }, [course, loadBoard, fail])
   if (!reqs || !courses) return <Loading />
 
   const decide = (r: Req, ok: boolean) =>
@@ -110,6 +88,43 @@ export function CourseRooms() {
       if (m === null) return toast('길이를 가져오지 못했어요. 직접 적어 주세요.')
       setForm((f) => f && ({ ...f, duration_min: String(m) }))
       toast(`영상 길이는 ${m}분이에요.`)
+    })
+
+  // 붙여넣은 주소에서 영상들을 찾아 제목과 길이를 읽어 온다.
+  const loadBulk = () =>
+    run(async () => {
+      const lines = bulkText.split(/\s+/).map((x) => x.trim()).filter(Boolean)
+      if (lines.length === 0) return toast('유튜브 주소를 붙여넣어 주세요.')
+      setBulkRows(null)
+      let ids: string[] = []
+      const list = lines.length === 1 ? playlistId(lines[0]) : null
+      if (list) {
+        setBulkNote('재생목록을 읽는 중이에요…')
+        const got = await playlistVideoIds(list)
+        if (!got) { setBulkNote(''); return toast('재생목록을 읽지 못했어요. 재생목록이 "일부 공개"나 "공개"인지 확인해 주세요.') }
+        ids = got
+      } else {
+        const bad = lines.filter((l) => !youtubeId(l))
+        if (bad.length) { setBulkNote(''); return toast(`유튜브 주소로 볼 수 없는 줄이 ${bad.length}개 있어요: ${bad[0].slice(0, 30)}`) }
+        ids = lines.map((l) => youtubeId(l)!)
+      }
+      ids = [...new Set(ids)]
+      setBulkNote(`영상 ${ids.length}개의 제목과 길이를 읽는 중이에요… (0/${ids.length})`)
+      const infos = await videoInfos(ids, (n) => setBulkNote(`영상 ${ids.length}개의 제목과 길이를 읽는 중이에요… (${n}/${ids.length})`))
+      setBulkRows(infos.map((v) => ({ id: v.id, title: v.title.slice(0, 80), minutes: v.minutes })))
+      const missed = infos.filter((v) => v.minutes === null).length
+      setBulkNote(missed ? `${missed}개는 길이를 읽지 못했어요. 만든 뒤에 [고치기]에서 길이를 적어 주세요.` : '')
+    })
+  const firstNo = (board?.sessions.at(-1)?.no ?? 0) + 1
+  const saveBulk = () =>
+    run(async () => {
+      if (!bulkRows?.length) return
+      const rows = bulkRows.map((r, i) => ({ course_id: course, no: firstNo + i, title: r.title.trim(), video_url: `https://youtu.be/${r.id}`, duration_min: r.minutes, body: '' }))
+      const { error } = await supabase.from('course_sessions').insert(rows)
+      if (error) return toast('회차를 만들지 못했어요. 회차가 99강을 넘지 않는지 확인해 주세요.')
+      setBulkOpen(false); setBulkRows(null); setBulkText(''); setBulkNote('')
+      await loadBoard(course)
+      toast(`회차 ${rows.length}개를 만들었어요. 제목과 안내 글은 [고치기]에서 다듬을 수 있어요.`)
     })
 
   const sessions = board?.sessions ?? []
@@ -184,7 +199,40 @@ export function CourseRooms() {
                   ))}
                 </ul>
                 {confirmDel && <p className="muted small">회차를 지우면 그 회차를 들은 기록도 함께 지워져요.</p>}
-                {!form && <button className="btn primary wide" onClick={() => setForm({ ...EMPTY, no: (sessions.at(-1)?.no ?? 0) + 1 })}>＋ 회차 추가하기</button>}
+                {!form && !bulkOpen && (
+                  <>
+                    <button className="btn primary wide" onClick={() => { setBulkOpen(true); setBulkRows(null); setBulkNote('') }}>📋 유튜브에서 한꺼번에 넣기</button>
+                    <button className="btn wide" onClick={() => setForm({ ...EMPTY, no: (sessions.at(-1)?.no ?? 0) + 1 })}>＋ 회차 하나 추가하기</button>
+                  </>
+                )}
+                {bulkOpen && (
+                  <div className="mem-act stack">
+                    <b>유튜브에서 한꺼번에 넣기</b>
+                    <p className="muted small">유튜브 <b>재생목록 주소 하나</b>를 붙여넣거나, <b>영상 주소를 한 줄에 하나씩</b> 순서대로 붙여넣어 주세요. 제목과 길이를 읽어 와서 {firstNo}강부터 차례로 만들어요.</p>
+                    <textarea className="input" rows={5} value={bulkText} onChange={(e) => setBulkText(e.target.value)} placeholder={'https://www.youtube.com/playlist?list=...\n또는\nhttps://youtu.be/...\nhttps://youtu.be/...'} />
+                    <button className="btn primary wide" disabled={busy || !bulkText.trim()} onClick={loadBulk}>{busy && !bulkRows ? '읽는 중이에요…' : '영상 불러오기'}</button>
+                    {bulkNote && <p className="muted small" role="status">{bulkNote}</p>}
+                    {bulkRows && bulkRows.length === 0 && <p className="empty">영상을 찾지 못했어요.</p>}
+                    {bulkRows && bulkRows.length > 0 && (
+                      <>
+                        <b>이렇게 만들어요 — 제목은 여기서 바로 고칠 수 있어요</b>
+                        <ul className="list">
+                          {bulkRows.map((r, i) => (
+                            <li key={r.id}>
+                              <span className="bulk-no">{firstNo + i}강</span>
+                              <input className="input bulk-title" value={r.title} maxLength={80} aria-label={`${firstNo + i}강 제목`} placeholder="회차 제목"
+                                onChange={(e) => setBulkRows(bulkRows.map((x) => (x.id === r.id ? { ...x, title: e.target.value } : x)))} />
+                              <span className="muted small bulk-min">{r.minutes ? `${r.minutes}분` : '길이 모름'}</span>
+                              <button className="btn ghost small" onClick={() => setBulkRows(bulkRows.filter((x) => x.id !== r.id))} aria-label={`${firstNo + i}강 빼기`}>빼기</button>
+                            </li>
+                          ))}
+                        </ul>
+                        <button className="btn primary big" disabled={busy} onClick={saveBulk}>회차 {bulkRows.length}개 만들기</button>
+                      </>
+                    )}
+                    <button className="btn wide" onClick={() => { setBulkOpen(false); setBulkRows(null); setBulkNote('') }}>그만두기</button>
+                  </div>
+                )}
                 {form && (
                   <div className="mem-act stack">
                     <b>{form.id ? `${form.no}강 고치기` : '새 회차'}</b>
