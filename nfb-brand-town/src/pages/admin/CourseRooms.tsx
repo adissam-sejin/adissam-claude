@@ -34,6 +34,9 @@ export function CourseRooms() {
   const [showOthers, setShowOthers] = useState(false)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [confirmDel, setConfirmDel] = useState('')
+  // 강의 찾기
+  const [cq, setCq] = useState('')
+  const [onlyShown, setOnlyShown] = useState(false)
   // 유튜브에서 한꺼번에 넣기
   const [bulkOpen, setBulkOpen] = useState(false)
   const [bulkText, setBulkText] = useState('')
@@ -50,7 +53,7 @@ export function CourseRooms() {
   }, [])
   useEffect(() => {
     void loadReqs()
-    void supabase.from('courses').select('*').eq('active', true).order('sort').order('title').then(({ data }) => setCourses((data ?? []) as Course[]))
+    void supabase.from('courses').select('*').order('sort').order('title').then(({ data }) => setCourses((data ?? []) as Course[]))
   }, [loadReqs])
   useEffect(() => { setBoard(null); setForm(null); setPicked(new Set()); setLiveNo(''); setBulkOpen(false); setBulkRows(null); setBulkText(''); setBulkNote(''); void loadBoard(course).catch(fail) }, [course, loadBoard, fail])
   if (!reqs || !courses) return <Loading />
@@ -127,6 +130,9 @@ export function CourseRooms() {
       toast(`회차 ${rows.length}개를 만들었어요. 제목과 안내 글은 [고치기]에서 다듬을 수 있어요.`)
     })
 
+  const picked0 = courses.find((c) => c.id === course) ?? null
+  const cword = cq.trim().toLowerCase()
+  const found = courses.filter((c) => (!onlyShown || c.active) && (!cword || c.title.toLowerCase().includes(cword)))
   const sessions = board?.sessions ?? []
   const live = sessions.find((s) => s.id === liveNo) ?? sessions[0]
   const heard = (st: Student) => sessions.filter((s) => st.progress[s.id]?.live || st.progress[s.id]?.replay).length
@@ -158,13 +164,47 @@ export function CourseRooms() {
 
       <section className="card stack">
         <h2>강의별 관리</h2>
-        <label className="field">강의
-          <select className="input" value={course} onChange={(e) => setCourse(e.target.value)}>
-            <option value="">강의를 골라 주세요</option>
-            {courses.map((c) => <option key={c.id} value={c.id}>{c.kind === 'free' ? '[무료특강] ' : ''}{c.title}</option>)}
-          </select>
-        </label>
-        {courses.length === 0 && <p className="empty">먼저 「강의」 탭에서 회원에게 보여줄 강의를 체크해 주세요.</p>}
+        {!picked0 ? (
+          <>
+            <p className="muted small">강의 {courses.length}개 가운데 회원에게 보이는 강의는 {courses.filter((c) => c.active).length}개예요. 이름으로 찾아서 골라 주세요.</p>
+            <input className="input" placeholder="강의 이름으로 찾기" value={cq} onChange={(e) => setCq(e.target.value)} aria-label="강의 이름으로 찾기" />
+            <label className="check"><input type="checkbox" checked={onlyShown} onChange={(e) => setOnlyShown(e.target.checked)} /><span>보이는 강의만 보기</span></label>
+            {found.length === 0 && <p className="empty">찾는 강의가 없어요.</p>}
+            <ul className="list course-pick">
+              {found.slice(0, 40).map((c) => (
+                <li key={c.id}>
+                  <span className="txt"><b>{c.title}</b>{c.kind === 'free' ? '무료특강' : '유료 강의'} · {c.active ? '회원에게 보임' : '숨김'}</span>
+                  <button className="btn primary small" onClick={() => setCourse(c.id)}>고르기</button>
+                </li>
+              ))}
+            </ul>
+            {found.length > 40 && <p className="muted small">{found.length}개 가운데 40개만 보여요. 이름을 더 적어서 좁혀 주세요.</p>}
+          </>
+        ) : (
+          <>
+            <div className="mycourse">
+              <div className="row between" style={{ alignItems: 'flex-start' }}>
+                <b className="mycourse-title">{picked0.title}</b>
+                <button className="btn small" style={{ flex: 'none' }} onClick={() => setCourse('')}>다른 강의 고르기</button>
+              </div>
+              <span className="muted small">{picked0.kind === 'free' ? '무료특강' : '유료 강의'} · {picked0.active ? '회원에게 보이는 강의예요' : '지금은 숨겨져 있어요'}</span>
+              {!picked0.active && (
+                <>
+                  <p className="muted small">숨긴 강의는 회원이 [들은 강의 추가하기]에서 고를 수 없어요. 회차를 미리 넣어 두는 것은 괜찮아요.</p>
+                  <button className="btn wide" disabled={busy}
+                    onClick={() => run(async () => {
+                      const { error } = await supabase.from('courses').update({ active: true }).eq('id', picked0.id)
+                      if (error) return fail(error)
+                      setCourses(courses.map((c) => (c.id === picked0.id ? { ...c, active: true } : c)))
+                      toast('이제 회원에게 보여요.')
+                    })}>
+                    회원에게 보이게 하기
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
         {course && !board && <Loading />}
         {course && board && (
           <>
