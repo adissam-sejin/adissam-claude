@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#2B2A2A">
+  <title>폰 파티 — 참가하기</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="play.css">
+</head>
+<body>
+  <div class="teambar hidden" id="teambar"><span id="teamName"></span><span id="myName"></span></div>
+
+  <!-- 방 번호 입력 (QR 없이 들어온 경우) -->
+  <section class="screen hidden" id="s-room">
+    <h1>📱 폰 파티</h1>
+    <p class="big">화면에 보이는<br><b>방 번호 4자리</b>를 넣으세요</p>
+    <input id="roomInput" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+    <button class="btn" id="roomGo">들어가기</button>
+  </section>
+
+  <!-- 연결 중 -->
+  <section class="screen hidden" id="s-connect">
+    <div class="spinner"></div>
+    <p class="big">진행 화면과<br>연결하는 중이에요</p>
+    <p class="small" id="connInfo"></p>
+  </section>
+
+  <!-- 이름 + 팀 고르기 -->
+  <section class="screen hidden" id="s-join">
+    <h1>반가워요! 👋</h1>
+    <label class="lbl" for="nameInput">① 이름(별명)을 적어 주세요</label>
+    <input id="nameInput" maxlength="10" placeholder="예) 김세진" autocomplete="off">
+    <div class="lbl">② 우리 팀을 눌러 주세요</div>
+    <div class="teams" id="teamBtns"></div>
+    <p class="small">팀을 누르면 마이크·움직임 허용 창이 떠요.<br>꼭 <b>허용</b>을 눌러 주세요!</p>
+  </section>
+
+  <!-- 대기 -->
+  <section class="screen hidden" id="s-wait">
+    <div class="ok">✅ 참가 완료!</div>
+    <p class="big">진행자가 시작하면<br>바로 시작돼요</p>
+    <div class="next" id="nextGame"></div>
+    <div class="practice">
+      <div class="small">미리 연습해 보세요</div>
+      <div class="meter"><i id="pMeter"></i></div>
+    </div>
+  </section>
+
+  <!-- 카운트다운 -->
+  <section class="screen hidden" id="s-count">
+    <div class="how" id="countHow"></div>
+    <div class="count" id="countNum">3</div>
+  </section>
+
+  <!-- 게임 중 -->
+  <section class="screen hidden" id="s-play">
+    <div class="how" id="playHow"></div>
+    <div class="power" id="power">
+      <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" class="ring-bg"/><circle cx="100" cy="100" r="86" class="ring" id="ring"/></svg>
+      <div class="power-emoji" id="powerEmoji">🌬️</div>
+    </div>
+    <div class="small">내 힘</div>
+    <button class="tap hidden" id="tapBtn">👆 여기를 마구 톡톡!</button>
+    <div class="teamprog">
+      <div class="small">우리 팀 <b id="teamPct">0%</b></div>
+      <div class="meter team"><i id="tMeter"></i></div>
+    </div>
+  </section>
+
+  <!-- 결과 -->
+  <section class="screen hidden" id="s-result">
+    <div class="rank" id="rankText"></div>
+    <div class="big" id="rankSub"></div>
+    <div class="contrib" id="contrib"></div>
+    <div class="mvpme hidden" id="mvpMe"></div>
+    <p class="small">다음 게임을 기다려 주세요</p>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="play.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>폰 파티 — 진행 화면</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="host.css">
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+
+  <header class="topbar">
+    <div class="brand">📱 폰 파티</div>
+    <div class="topinfo">
+      <span class="roomtag">방 번호 <b id="roomCode">----</b></span>
+      <span class="conn" id="conn"><i></i><span>연결 중</span></span>
+    </div>
+  </header>
+
+  <!-- 대기실 -->
+  <section id="lobby" class="screen">
+    <div class="join-card">
+      <div class="join-title">폰 카메라로 QR을 찍으세요</div>
+      <div class="qr" id="qr"></div>
+      <div class="join-sub">앱 설치 없이 바로 들어와요</div>
+      <div class="join-url" id="joinUrl"></div>
+    </div>
+
+    <div class="setup">
+      <div class="setup-row">
+        <div class="label">게임 고르기</div>
+        <div class="game-pick" id="gamePick"></div>
+      </div>
+      <div class="setup-row inline">
+        <div class="label">팀 수</div>
+        <div class="seg" id="teamSeg">
+          <button data-n="2">2팀</button><button data-n="3">3팀</button><button data-n="4">4팀</button>
+        </div>
+        <div class="count" id="playerCount">참가자 0명</div>
+      </div>
+      <div class="roster" id="roster"></div>
+      <div class="actions">
+        <button class="btn-main" id="startBtn">게임 시작 ▶</button>
+        <button class="btn-ghost" id="botBtn" title="폰 없이 화면을 미리 보거나 리허설할 때">🤖 가상 참가자 넣기</button>
+        <button class="btn-ghost" id="clearBtn">참가자 비우기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 게임 중 -->
+  <section id="stage" class="screen hidden">
+    <div class="stage-head">
+      <div class="stage-title" id="stageTitle"></div>
+      <div class="stage-how" id="stageHow"></div>
+      <div class="timer" id="timer">60</div>
+    </div>
+    <div class="arena" id="arena"></div>
+    <div class="countdown hidden" id="countdown"><span id="countNum">3</span></div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="result" class="screen hidden">
+    <div class="result-title" id="resultTitle"></div>
+    <div class="podium" id="podium"></div>
+    <div class="mvp" id="mvp"></div>
+    <div class="actions center">
+      <button class="btn-main" id="againBtn">🔁 한 판 더</button>
+      <button class="btn-ghost big" id="otherBtn">🎮 다른 게임</button>
+      <button class="btn-ghost big" id="lobbyBtn">🏠 대기실로</button>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="host.js"></script>
+</body>
+</html>
