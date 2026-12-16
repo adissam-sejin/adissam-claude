@@ -6,6 +6,7 @@ import type { Floor, RecordLite } from '../../lib/types'
 import { channelInfo, fmtDay } from '../../lib/util'
 import { RecordSheet } from '../../components/RecordSheet'
 import { Sheet } from '../../components/ui'
+import { Icon } from '../../components/Icon'
 
 export default function SnsPanel({ f }: { f: Floor }) {
   const { me, reload, toast } = useApp()
@@ -27,36 +28,38 @@ export default function SnsPanel({ f }: { f: Floor }) {
   return (
     <>
       <section className="card stack">
-        <div className="row">
-          <span style={{ fontSize: '2rem' }} aria-hidden>{info.emoji}</span>
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <span className="row-ico" aria-hidden>{info.emoji}</span>
           <div className="grow">
             <b>{f.channel_name || info.name}</b>
-            <div className="muted small">{info.room}</div>
+            <div className="muted small">{info.room} · 기록 {f.record_count}개{books > 0 ? ` · 스크랩북 ${books}권` : ''}</div>
           </div>
-          {f.channel_url && <a className="btn small" href={f.channel_url} target="_blank" rel="noreferrer">채널 가기</a>}
+          <button className="icon-btn" onClick={() => setEdit(true)} aria-label="채널 이름과 주소 바꾸기"><Icon name="pencil" size={22} /></button>
         </div>
         <button className="btn primary big" onClick={() => setOpen(true)}>기록 남기기</button>
-        <button className="btn ghost small" onClick={() => setEdit(true)}>채널 이름과 주소 바꾸기</button>
+        {f.channel_url && <a className="link" style={{ justifySelf: 'center' }} href={f.channel_url} target="_blank" rel="noreferrer">내 채널 열기 <Icon name="external" size={16} /></a>}
       </section>
       <section className="card stack">
-        <div className="row between">
+        <div className="card-head">
           <h2>모아보기</h2>
-          <span className="muted">기록 {f.record_count}개{books > 0 ? ` · 스크랩북 ${books}권` : ''}</span>
+          <span className="count">{f.record_count}개</span>
         </div>
-        <p className="muted small">기록 10개가 모이면 스크랩북 한 권으로 묶여 방에 꽂혀요.</p>
         {rows && rows.length === 0 && <p className="empty">아직 비어 있어요. 첫 기록을 남겨 보세요.</p>}
-        <ul className="list">
-          {(rows ?? []).map((r) => (
-            <li key={r.id}>
-              <span className="ico" aria-hidden>{r.input_type === 'url' ? '🔗' : r.input_type === 'photo' ? '🖼️' : '✅'}</span>
-              <span className="txt">
-                <b>{fmtDay(r.day)}</b>
-                {r.note || (r.input_type === 'url' ? '주소로 남김' : r.input_type === 'photo' ? '사진으로 남김' : '했어요')}
-              </span>
-              {r.url && <a className="btn ghost small" href={r.url} target="_blank" rel="noreferrer">글 보기</a>}
-            </li>
-          ))}
-        </ul>
+        {rows && rows.length > 0 && (
+          <ul className="rows">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <span className="row-ico" aria-hidden>{r.input_type === 'url' ? '🔗' : r.input_type === 'photo' ? '🖼️' : '✅'}</span>
+                <span className="row-txt">
+                  <b>{fmtDay(r.day)}</b>
+                  <span className="row-note">{r.note || (r.input_type === 'url' ? '주소로 남김' : r.input_type === 'photo' ? '사진으로 남김' : '했어요')}</span>
+                </span>
+                {r.url && <a className="link" href={r.url} target="_blank" rel="noreferrer">글 보기 <Icon name="external" size={16} /></a>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="muted small">기록 10개가 모이면 스크랩북 한 권으로 묶여 방에 꽂혀요.</p>
       </section>
       {open && <RecordSheet floors={[f]} floorId={f.id} onClose={() => setOpen(false)} />}
       {edit && (

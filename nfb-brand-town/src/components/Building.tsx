@@ -30,9 +30,10 @@ interface Props {
   only?: string
   onSlot?: (f: Floor, slotKey: string, current?: Placement) => void
   sky?: boolean
+  tapLabel?: string
 }
 
-export function BuildingView({ b, onFloor, only, onSlot, sky = true }: Props) {
+export function BuildingView({ b, onFloor, only, onSlot, sky = true, tapLabel }: Props) {
   const all = [...b.floors].sort((x, y) => y.position - x.position)
   const shown = only ? all.filter((f) => f.id === only) : all
   const banner = b.news.find((n) => n.on_banner)
@@ -50,6 +51,7 @@ export function BuildingView({ b, onFloor, only, onSlot, sky = true }: Props) {
             label={f.kind === 'rooftop' ? '옥상' : `${floorNumber(b.floors, f)} · ${floorTitle(f)}`}
             onFloor={onFloor}
             onSlot={onSlot}
+            tapLabel={tapLabel}
             banner={!only && banner && f.id === topFloorId ? `경축 · ${newsInfo(banner.kind).banner}` : undefined}
           />
         ))}
@@ -82,7 +84,7 @@ export function Sky({ n, seed }: { n: number; seed: string }) {
 }
 
 function FloorRow({
-  b, f, label, onFloor, onSlot, banner,
+  b, f, label, onFloor, onSlot, banner, tapLabel,
 }: {
   b: Building
   f: Floor
@@ -90,6 +92,7 @@ function FloorRow({
   onFloor?: (f: Floor) => void
   onSlot?: (f: Floor, slotKey: string, current?: Placement) => void
   banner?: string
+  tapLabel?: string
 }) {
   const art = roomArt(f)
   const L = ROOMS[art]
@@ -115,7 +118,7 @@ function FloorRow({
           }}
           aria-label={p ? `${p.item.name} 바꾸기` : `${SLOT_LABEL[kind]} 빈 자리에 물건 놓기`}
         >
-          {pic ?? <span aria-hidden>＋</span>}
+          {pic ?? <span className="slot-plus" aria-hidden>＋</span>}
         </button>
       )
     }
@@ -145,7 +148,7 @@ function FloorRow({
         className={`fl fl-${f.kind} fl-tap`}
         role="button"
         tabIndex={0}
-        aria-label={`${label} 들어가기`}
+        aria-label={tapLabel ?? `${label} 들어가기`}
         onClick={() => onFloor(f)}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onFloor(f)}
       >

@@ -1,6 +1,7 @@
 import type { Building } from '../lib/types'
 import { channelInfo, floorNumber, floorTitle, fmtDay, fmtFullDay, newsInfo } from '../lib/util'
 import { TasteChip } from '../pages/floor/LobbyPanel'
+import { Icon } from './Icon'
 
 // 남의 건물(마을 방문·공개 건물)에서 보여주는 소개
 export function BuildingInfo({ b }: { b: Building }) {
@@ -22,7 +23,7 @@ export function BuildingInfo({ b }: { b: Building }) {
               <li key={n.id}>
                 <span className="ico" aria-hidden>{newsInfo(n.kind).emoji}</span>
                 <span className="txt"><b>{newsInfo(n.kind).banner} · {fmtDay(n.created_at)}{n.featured ? ' · 🎀' : ''}</b>{n.note}</span>
-                {n.url && <a className="btn ghost small" href={n.url} target="_blank" rel="noreferrer">보기</a>}
+                {n.url && <a className="link" href={n.url} target="_blank" rel="noreferrer">보기 <Icon name="external" size={16} /></a>}
               </li>
             ))}
           </ul>
@@ -36,7 +37,7 @@ export function BuildingInfo({ b }: { b: Building }) {
               <li key={f.id}>
                 <span className="ico" aria-hidden>{channelInfo(f.channel_type).emoji}</span>
                 <span className="txt"><b>{floorNumber(b.floors, f)} {floorTitle(f)}</b>기록 {f.record_count}개</span>
-                {f.channel_url && <a className="btn small" href={f.channel_url} target="_blank" rel="noreferrer">채널 가기</a>}
+                {f.channel_url && <a className="link" href={f.channel_url} target="_blank" rel="noreferrer">채널 <Icon name="external" size={16} /></a>}
               </li>
             ))}
           </ul>
@@ -50,7 +51,7 @@ export function BuildingInfo({ b }: { b: Building }) {
               <li key={m.id}>
                 <span className="ico" aria-hidden>📕</span>
                 <span className="txt"><b>{m.title}</b>{m.isbn ? `ISBN ${m.isbn}` : ''}</span>
-                {m.buy_url && <a className="btn small" href={m.buy_url} target="_blank" rel="noreferrer">책 보러 가기</a>}
+                {m.buy_url && <a className="link" href={m.buy_url} target="_blank" rel="noreferrer">책 보기 <Icon name="external" size={16} /></a>}
               </li>
             ))}
           </ul>
@@ -64,7 +65,7 @@ export function BuildingInfo({ b }: { b: Building }) {
               <li key={r.id}>
                 <span className="ico" aria-hidden>{r.emoji}</span>
                 <span className="txt"><b>{r.floor} · {fmtDay(r.day)}</b>{r.note}</span>
-                {r.url && <a className="btn ghost small" href={r.url} target="_blank" rel="noreferrer">글 보기</a>}
+                {r.url && <a className="link" href={r.url} target="_blank" rel="noreferrer">글 보기 <Icon name="external" size={16} /></a>}
               </li>
             ))}
           </ul>

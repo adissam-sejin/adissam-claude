@@ -41,15 +41,15 @@ export default function PublicPage() {
       <div className="split">
         <div className="sticky"><BuildingView b={b} /></div>
         <div className="stack">
-          <section className="card stack">
+          <header className="bld-title">
             <h1>{p.brand_name || `${p.nickname}님의 건물`}</h1>
-            <p className="muted">{p.nickname}님{p.tagline ? ` · ${p.tagline}` : ''}</p>
-            <div className="kv">
-              <span>도장 {b.stamps}개</span>
-              <span>기록 {b.records}개</span>
-              <span>모은 별 {b.stars_earned}개</span>
-            </div>
-          </section>
+            <p>{p.nickname}님{p.tagline ? ` · ${p.tagline}` : ''}</p>
+            <ul className="stat-line" aria-label="건물 기록">
+              <li><b>{b.stamps}</b>도장</li>
+              <li><b>{b.records}</b>기록</li>
+              <li><b>{b.stars_earned}</b>모은 별</li>
+            </ul>
+          </header>
           <BuildingInfo b={b} />
         </div>
       </div>

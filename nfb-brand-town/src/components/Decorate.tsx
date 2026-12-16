@@ -73,16 +73,14 @@ export function SlotSheet({ floor, slotKey, current, onClose }: { floor: Floor; 
     const enough = balance >= pick.price
     return (
       <Sheet title={pick.name} onClose={() => setPick(null)}>
-        <div className="center" style={{ fontSize: '5rem', lineHeight: 1.1 }}>
-          <Sprite emoji={pick.emoji} image={sharedUrl(pick.image_url)} label={pick.name} />
-        </div>
+        <div className="good-big"><Sprite emoji={pick.emoji} image={sharedUrl(pick.image_url)} label={pick.name} /></div>
         <p className="center">별 <b>{pick.price}개</b>가 들어요. 지금 가진 별은 {balance}개예요.</p>
         {enough ? (
           <button className="btn primary big" disabled={busy} onClick={() => buyAndPlace(pick)}>별 {pick.price}개로 사서 놓기</button>
         ) : (
           <p className="empty">별이 {pick.price - balance}개 모자라요. 기록을 남기면 별이 모여요.</p>
         )}
-        <button className="btn ghost wide" onClick={() => setPick(null)}>다른 물건 보기</button>
+        <button className="link quiet" style={{ justifySelf: 'center' }} onClick={() => setPick(null)}>다른 물건 보기</button>
       </Sheet>
     )
   }
@@ -90,37 +88,43 @@ export function SlotSheet({ floor, slotKey, current, onClose }: { floor: Floor; 
   return (
     <Sheet title={want === 'floor' ? '바닥에 놓을 물건' : want === 'wall' ? '벽에 걸 물건' : '책상 위에 놓을 소품'} onClose={onClose}>
       {current && (
-        <div className="row between card tight" style={{ boxShadow: 'none', background: 'var(--card-2)' }}>
-          <span>지금 놓인 물건: <b>{current.item.name}</b></span>
+        <div className="now-row">
+          <span className="now-pic"><Sprite emoji={current.item.emoji} image={sharedUrl(current.item.image_url)} label="" /></span>
+          <span className="grow">지금 놓인 물건<b>{current.item.name}</b></span>
           <button className="btn small" disabled={busy} onClick={remove}>치우기</button>
         </div>
       )}
-      <div className="chips" role="tablist">
-        <button className={`chip${tab === 'inv' ? ' on' : ''}`} role="tab" aria-selected={tab === 'inv'} onClick={() => setTab('inv')}>내 보관함 {free.length}</button>
-        <button className={`chip${tab === 'shop' ? ' on' : ''}`} role="tab" aria-selected={tab === 'shop'} onClick={() => setTab('shop')}>별마트</button>
-        <span className="stars-pill" style={{ marginLeft: 'auto' }}>⭐ {balance}</span>
+      <div className="row between">
+        <div className="seg2 grow" role="tablist">
+          <button className={tab === 'inv' ? 'on' : ''} role="tab" aria-selected={tab === 'inv'} onClick={() => setTab('inv')}>내 보관함 {free.length}</button>
+          <button className={tab === 'shop' ? 'on' : ''} role="tab" aria-selected={tab === 'shop'} onClick={() => setTab('shop')}>별마트</button>
+        </div>
+        <span className="stars-pill" aria-label={`가진 별 ${balance}개`}>⭐ {balance}</span>
       </div>
       {tab === 'inv' && (free.length === 0 ? (
-        <p className="empty">이 자리에 놓을 물건이 보관함에 없어요. 별마트에서 골라 보세요.</p>
+        <div className="empty stack">
+          <p>이 자리에 놓을 물건이 보관함에 없어요.</p>
+          <button className="btn small" style={{ justifySelf: 'center' }} onClick={() => setTab('shop')}>별마트에서 고르기</button>
+        </div>
       ) : (
-        <div className="shop-grid">
+        <div className="goods">
           {free.map((v) => (
-            <button key={v.id} className="shop-item" disabled={busy} onClick={() => place(v.id)}>
-              <span className="pic"><Sprite emoji={v.items.emoji} image={sharedUrl(v.items.image_url)} label={v.items.name} /></span>
+            <button key={v.id} className="good" disabled={busy} onClick={() => place(v.id)} aria-label={`${v.items.name} 여기에 놓기`}>
+              <span className="good-pic"><Sprite emoji={v.items.emoji} image={sharedUrl(v.items.image_url)} label="" /></span>
               <b>{v.items.name}</b>
-              <span className="muted small">여기에 놓기</span>
+              <span className="good-sub">눌러서 놓기</span>
             </button>
           ))}
         </div>
       ))}
       {tab === 'shop' && (
-        <div className="shop-grid">
+        <div className="goods">
           {shop.map((it) => (
-            <button key={it.id} className="shop-item" onClick={() => setPick(it)}>
-              <span className="pic"><Sprite emoji={it.emoji} image={sharedUrl(it.image_url)} label={it.name} /></span>
+            <button key={it.id} className={`good${balance < it.price ? ' dim' : ''}`} onClick={() => setPick(it)} aria-label={`${it.name}, 별 ${it.price}개`}>
+              {it.season && <span className="good-tag">{it.season}</span>}
+              <span className="good-pic"><Sprite emoji={it.emoji} image={sharedUrl(it.image_url)} label="" /></span>
               <b>{it.name}</b>
               <span className="price">⭐ {it.price}</span>
-              {it.season && <span className="tag">{it.season}</span>}
             </button>
           ))}
         </div>
@@ -162,33 +166,34 @@ export function PaintSheet({ floor, onClose }: { floor: Floor; onClose: () => vo
   return (
     <Sheet title="벽 색 바꾸기" onClose={onClose}>
       <h3>가진 색</h3>
-      <div className="shop-grid">
-        <button className="shop-item" disabled={busy} onClick={() => paint(null)}>
-          <span className="pic"><i style={{ background: '#F4E4C8' }} /></span>
+      <div className="goods paints">
+        <button className="good" disabled={busy} onClick={() => paint(null)}>
+          <span className="good-pic"><i className="paint-chip" style={{ background: '#F4E4C8' }} /></span>
           <b>처음 색</b>
         </button>
         {owned.map((v) => (
-          <button key={v.id} className="shop-item" disabled={busy} onClick={() => paint(v.id)}>
-            <span className="pic"><i style={{ background: v.items.color ?? '#fff' }} /></span>
+          <button key={v.id} className="good" disabled={busy} onClick={() => paint(v.id)}>
+            <span className="good-pic"><i className="paint-chip" style={{ background: v.items.color ?? '#fff' }} /></span>
             <b>{v.items.name}</b>
           </button>
         ))}
       </div>
       <div className="row between">
         <h3>별마트에 있는 색</h3>
-        <span className="stars-pill">⭐ {balance}</span>
+        <span className="stars-pill" aria-label={`가진 별 ${balance}개`}>⭐ {balance}</span>
       </div>
       <p className="muted small">한 번 사면 모든 층에 몇 번이든 칠할 수 있어요.</p>
-      <div className="shop-grid">
-        {shop.map((it) => (
-          <button key={it.id} className="shop-item" disabled={busy || balance < it.price} onClick={() => buyAndPaint(it)}>
-            <span className="pic"><i style={{ background: it.color ?? '#fff' }} /></span>
-            <b>{it.name}</b>
-            <span className="price">⭐ {it.price}</span>
-          </button>
-        ))}
-        {shop.length === 0 && <p className="empty">모든 색을 가지고 있어요.</p>}
-      </div>
+      {shop.length === 0 ? <p className="empty">모든 색을 가지고 있어요.</p> : (
+        <div className="goods paints">
+          {shop.map((it) => (
+            <button key={it.id} className="good" disabled={busy || balance < it.price} onClick={() => buyAndPaint(it)} aria-label={`${it.name}, 별 ${it.price}개로 사서 칠하기`}>
+              <span className="good-pic"><i className="paint-chip" style={{ background: it.color ?? '#fff' }} /></span>
+              <b>{it.name}</b>
+              <span className="price">⭐ {it.price}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </Sheet>
   )
 }

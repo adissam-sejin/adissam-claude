@@ -5,6 +5,7 @@ import { supabase, sharedUrl } from '../../lib/supabase'
 import type { Course, MyBook, News, NewsKind, Taste } from '../../lib/types'
 import { BOOK_STAGES, NEWS_KINDS, channelInfo, floorNumber, floorTitle, fmtDay, josa, newsInfo } from '../../lib/util'
 import { Celebrate, Sheet } from '../../components/ui'
+import { Icon } from '../../components/Icon'
 import { EditProfile } from '../MyBuilding'
 import { tasteArt, tasteArtByLabel } from '../../lib/rooms'
 
@@ -35,10 +36,14 @@ export default function LobbyPanel() {
   return (
     <>
       <section className="card stack">
-        <h2>간판과 현판</h2>
-        <p><b>{p.brand_name || '아직 간판 이름이 없어요'}</b></p>
-        <p className="muted">{p.tagline || '나를 소개하는 한 문장을 적어 보세요.'}</p>
-        <button className="btn wide" onClick={() => setSheet('profile')}>이름과 브랜드 색 바꾸기</button>
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <div className="grow">
+            <p className="muted small">간판</p>
+            <h2>{p.brand_name || '아직 간판 이름이 없어요'}</h2>
+            <p className="muted">{p.tagline || '나를 소개하는 한 문장을 적어 보세요.'}</p>
+          </div>
+          <button className="icon-btn" onClick={() => setSheet('profile')} aria-label="이름과 브랜드 색 바꾸기"><Icon name="pencil" size={22} /></button>
+        </div>
       </section>
 
       <section className="card stack">
@@ -48,7 +53,7 @@ export default function LobbyPanel() {
             <li key={f.id}>
               <span className="ico" aria-hidden>{channelInfo(f.channel_type).emoji}</span>
               <span className="txt"><b>{floorNumber(me.floors, f)} {floorTitle(f)}</b>{f.channel_url || '채널 주소를 넣으면 손님이 찾아갈 수 있어요'}</span>
-              {f.channel_url && <a className="btn ghost small" href={f.channel_url} target="_blank" rel="noreferrer">가기</a>}
+              {f.channel_url && <a className="link" href={f.channel_url} target="_blank" rel="noreferrer">가기 <Icon name="external" size={16} /></a>}
             </li>
           ))}
           {sns.length === 0 && <li><span className="txt">아직 채널 층이 없어요.</span></li>}
@@ -66,7 +71,7 @@ export default function LobbyPanel() {
             {me.taste.map((t) => <TasteChip key={t.id} t={t} onClick={() => setRemoveT(t)} />)}
           </div>
         )}
-        <button className="btn primary big" onClick={() => setSheet('taste')}>좋아하는 것 넣기</button>
+        <button className="add-row" onClick={() => setSheet('taste')}><Icon name="plus" size={20} /> 좋아하는 것 넣기</button>
       </section>
 
       <section className="card stack">
@@ -81,11 +86,11 @@ export default function LobbyPanel() {
                 <b>{newsInfo(n.kind).banner} · {fmtDay(n.created_at)}{n.featured ? ' · 🎀 아디쌤이 소개했어요' : ''}</b>
                 {n.note}
               </span>
-              <button className="btn ghost small" onClick={() => setEditNews(n)}>설정</button>
+              <button className="link quiet" onClick={() => setEditNews(n)}>설정</button>
             </li>
           ))}
         </ul>
-        <button className="btn primary big" onClick={() => setSheet('news')}>좋은 소식 알리기</button>
+        <button className="add-row" onClick={() => setSheet('news')}><Icon name="plus" size={20} /> 좋은 소식 알리기</button>
       </section>
 
       <section className="card stack">
@@ -100,12 +105,12 @@ export default function LobbyPanel() {
                 {BOOK_STAGES.find((s) => s.stage === b.stage)?.label} 단계{b.isbn ? ` · ISBN ${b.isbn}` : ''}
               </span>
               {b.stage === 'published'
-                ? (b.buy_url && <a className="btn small" href={b.buy_url} target="_blank" rel="noreferrer">책 보러 가기</a>)
-                : <button className="btn ghost small" onClick={() => setEditBook(b)}>단계 바꾸기</button>}
+                ? (b.buy_url && <a className="link" href={b.buy_url} target="_blank" rel="noreferrer">책 보기 <Icon name="external" size={16} /></a>)
+                : <button className="link quiet" onClick={() => setEditBook(b)}>단계 바꾸기</button>}
             </li>
           ))}
         </ul>
-        <button className="btn wide" onClick={() => setSheet('book')}>책 쓰기 시작</button>
+        <button className="add-row" onClick={() => setSheet('book')}><Icon name="plus" size={20} /> 책 쓰기 시작</button>
       </section>
 
       {sheet === 'profile' && <EditProfile onClose={() => setSheet(null)} />}
@@ -125,7 +130,7 @@ function RemoveTaste({ t, onClose }: { t: Taste; onClose: () => void }) {
     <Sheet title="이 물건을 치울까요?" onClose={onClose}>
       <div className="center"><TasteChip t={t} /></div>
       <button className="btn primary big" disabled={busy} onClick={() => run(async () => { await rpc('remove_taste', { p_id: t.id }); await reload(); onClose() })}>치우기</button>
-      <button className="btn ghost wide" onClick={onClose}>그대로 두기</button>
+      <button className="link quiet" style={{ justifySelf: 'center' }} onClick={onClose}>그대로 두기</button>
     </Sheet>
   )
 }
@@ -313,7 +318,7 @@ function NewsSettings({ n, onClose }: { n: News; onClose: () => void }) {
         </div>
       )}
       <button className="btn primary big" disabled={busy} onClick={() => save(false)}>저장하기</button>
-      <button className="btn ghost wide" disabled={busy} onClick={() => save(true)}>이 소식 내리기</button>
+      <button className="link quiet" style={{ justifySelf: 'center' }} disabled={busy} onClick={() => save(true)}>이 소식 내리기</button>
     </Sheet>
   )
 }

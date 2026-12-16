@@ -158,7 +158,7 @@ export default function TownPage() {
               <li key={n.id}>
                 <span className="ico" aria-hidden>{newsInfo(n.kind).emoji}</span>
                 <span className="txt"><b>{n.nickname}님 · {newsInfo(n.kind).banner} · {fmtDay(n.created_at)}{n.featured ? ' · 🎀' : ''}</b>{n.note}</span>
-                <button className="btn small" onClick={() => go(n.user_id)}>축하하러 가기</button>
+                <button className="link" onClick={() => go(n.user_id)}>축하하러 가기</button>
               </li>
             ))}
           </ul>

@@ -7,7 +7,8 @@ import type { Completion, Course, MyCourse } from '../../lib/types'
 import { fmtFullDay } from '../../lib/util'
 import { loadCertDesign, makeCert } from '../../lib/cert'
 import { DEFAULT_BADGE } from '../../lib/rooms'
-import { Loading, Sheet } from '../../components/ui'
+import { Loading, MenuRow, Sheet } from '../../components/ui'
+import { Icon } from '../../components/Icon'
 
 // 2층 강의실: 내가 들은 강의를 한눈에 보고, 다시보기 강의실로 들어가고, 수료증을 모아 본다.
 export default function ClassroomPanel() {
@@ -57,64 +58,70 @@ export default function ClassroomPanel() {
   return (
     <>
       <section className="card stack">
-        <div className="row between">
+        <div className="card-head">
           <h2>내 강의 {open.length}개</h2>
           <span className="credit-pill" aria-label={`모은 학점 ${credits}점`}>🎓 학점 {credits}점</span>
         </div>
-        <p className="muted small">들은 강의가 여기에 모여요. 다시보기는 기간 제한 없이 볼 수 있어요.</p>
         {open.length === 0 && waiting.length === 0 && <p className="empty">아직 등록된 강의가 없어요. 들은 강의를 알려 주세요.</p>}
-        <div className="stack" style={{ gap: 12 }}>
+        <div className="stack" style={{ gap: 10 }}>
           {open.map((c) => {
             const heard = c.live + c.replay
-            return (
-              <div key={c.course_id} className="mycourse">
-                <div className="row between" style={{ alignItems: 'flex-start' }}>
-                  <b className="mycourse-title">{c.title}</b>
-                  {c.completed && <span className="badge-done">🎓 수료</span>}
-                </div>
-                {c.total > 0 ? (
-                  <>
-                    <div className="meter" aria-hidden><i style={{ width: `${(heard / c.total) * 100}%` }} /></div>
-                    <span className="muted small">{c.total}회 중 <b>{heard}회</b> 들음 · 🎥 라이브 {c.live} · ▶ 다시보기 {c.replay}</span>
-                    <button className="btn primary wide" onClick={() => nav(`/watch/${c.course_id}`)}>🎬 강의실 들어가기</button>
-                  </>
-                ) : (
-                  <span className="muted small">아직 회차가 준비되지 않았어요. 준비되면 다시보기가 올라와요.</span>
-                )}
-              </div>
+            const body = (
+              <>
+                <span className="course-txt">
+                  <b className="mycourse-title">{c.title}{c.completed && <span className="badge-done">수료</span>}</b>
+                  {c.total > 0 ? (
+                    <>
+                      <span className="meter" aria-hidden><i style={{ width: `${(heard / c.total) * 100}%` }} /></span>
+                      <span className="muted small">{c.total}회 중 <b>{heard}회</b> 들음 · 라이브 {c.live} · 다시보기 {c.replay}</span>
+                    </>
+                  ) : (
+                    <span className="muted small">아직 회차가 준비되지 않았어요. 준비되면 다시보기가 올라와요.</span>
+                  )}
+                </span>
+                {c.total > 0 && <span className="course-go"><Icon name="play" size={22} fill /></span>}
+              </>
             )
+            return c.total > 0
+              ? <button key={c.course_id} className="mycourse" onClick={() => nav(`/watch/${c.course_id}`)} aria-label={`${c.title} 강의실 들어가기. ${c.total}회 중 ${heard}회 들음`}>{body}</button>
+              : <div key={c.course_id} className="mycourse">{body}</div>
           })}
           {waiting.map((c) => (
             <div key={c.course_id} className="mycourse wait">
-              <b className="mycourse-title">{c.title}</b>
-              <div className="row between">
+              <span className="course-txt">
+                <b className="mycourse-title">{c.title}</b>
                 <span className="muted small">⏳ 아디쌤이 수강을 확인하고 있어요</span>
-                <button className="btn ghost small" disabled={busy}
-                  onClick={() => run(async () => { await rpc('cancel_enrollment', { p_course_id: c.course_id }); await load(); toast('올린 것을 거두었어요.') })}>
-                  거두기
-                </button>
-              </div>
+              </span>
+              <button className="link quiet" disabled={busy}
+                onClick={() => run(async () => { await rpc('cancel_enrollment', { p_course_id: c.course_id }); await load(); toast('올린 것을 거두었어요.') })}>
+                거두기
+              </button>
             </div>
           ))}
         </div>
-        <button className="btn wide" onClick={() => { setQ(''); setSheet('pick') }}>＋ 들은 강의 추가하기</button>
-        <p className="muted small">🎥 라이브에 참여했거나 ▶ 다시보기를 기준 시간만큼 보면 그 회차의 <b>학점 1점</b>을 받아요. 회차의 90% 이상을 들으면 수료예요.</p>
+        <button className="add-row" onClick={() => { setQ(''); setSheet('pick') }}><Icon name="plus" size={20} /> 들은 강의 추가하기</button>
+        <p className="muted small">강의를 누르면 영화관 같은 강의실로 들어가요. 라이브에 참여했거나 다시보기를 기준 시간만큼 보면 그 회차의 <b>학점 1점</b>을 받고, 회차의 90% 이상을 들으면 수료예요.</p>
       </section>
 
       <section className="card stack">
-        <h2>수료 뱃지 {earned.length}개</h2>
-        <p className="muted small">강의를 수료하면 뱃지가 생기고 위 강의실 벽에 걸려요. 뱃지를 누르면 수료증을 볼 수 있어요.</p>
+        <div className="card-head">
+          <h2>수료 뱃지</h2>
+          <span className="count">{earned.length}개</span>
+        </div>
         {earned.length === 0 && <p className="empty">아직 뱃지가 없어요. 강의를 90% 이상 들으면 저절로 생겨요.</p>}
         {earned.length > 0 && (
-          <div className="badge-grid">
-            {earned.map((c) => (
-              <button key={c.id} className="badge-card" onClick={() => setCert(c)} aria-label={`${c.title} 수료증 보기`}>
-                <img src={sharedUrl(c.badge_url) ?? DEFAULT_BADGE} alt="" />
-                <b>{c.title}</b>
-                <span className="muted small">{fmtFullDay(c.completed_on)}</span>
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="badge-grid">
+              {earned.map((c) => (
+                <button key={c.id} className="badge-card" onClick={() => setCert(c)} aria-label={`${c.title} 수료증 보기`}>
+                  <img src={sharedUrl(c.badge_url) ?? DEFAULT_BADGE} alt="" />
+                  <b>{c.title}</b>
+                  <span className="muted small">{fmtFullDay(c.completed_on)}</span>
+                </button>
+              ))}
+            </div>
+            <p className="muted small">뱃지를 누르면 수료증을 볼 수 있어요.</p>
+          </>
         )}
         {pendingDone.length > 0 && (
           <ul className="list">
@@ -126,11 +133,10 @@ export default function ClassroomPanel() {
             ))}
           </ul>
         )}
-        <div className="row between">
-          <span>수료증에 들어갈 이름: <b>{printed}</b></span>
-          <button className="btn small" onClick={() => { setNameInput(certName); setSheet('name') }}>이름 바꾸기</button>
+        <div className="menu">
+          <MenuRow icon="pencil" label="수료증에 들어갈 이름" value={printed} onClick={() => { setNameInput(certName); setSheet('name') }} />
+          <MenuRow icon="cap" label="예전에 마친 강의 알리기" onClick={() => setSheet('done')} />
         </div>
-        <button className="btn ghost wide" onClick={() => setSheet('done')}>예전에 마친 강의 알리기</button>
       </section>
 
       {sheet === 'pick' && (

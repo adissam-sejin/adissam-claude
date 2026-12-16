@@ -4,7 +4,8 @@ import { useApp, useRun } from '../ctx'
 import { rpc, removeMemberFiles } from '../lib/api'
 import { supabase, sharedUrl } from '../lib/supabase'
 import { BuildingView } from '../components/Building'
-import { Celebrate, Loading, Sheet, Sprite } from '../components/ui'
+import { Celebrate, Loading, MenuRow, Sheet, Sprite } from '../components/ui'
+import { Icon } from '../components/Icon'
 import { BRAND_COLORS, CHANNELS } from '../lib/util'
 import { PhotoSheet } from '../components/PhotoSheet'
 import { isStandalone, showInstallGuide } from '../lib/install'
@@ -24,38 +25,40 @@ export default function MyBuilding() {
     <div className="split">
       <div className="sticky">
         <BuildingView b={me} onFloor={(f) => nav(`/floor/${f.id}`)} />
+        <p className="bld-hint">층을 누르면 방으로 들어가 꾸밀 수 있어요</p>
       </div>
       <div className="stack">
-        <section className="card stack">
+        <header className="bld-title">
           <h1>{p.brand_name || `${p.nickname}님의 건물`}</h1>
           {p.tagline && <p>{p.tagline}</p>}
-          <div className="kv">
-            <span>도장 {me.stamps}개</span>
-            <span>기록 {me.records}개</span>
-            <span>모은 별 {me.stars_earned}개</span>
-            <span>받은 응원 {me.cheers}번</span>
-          </div>
-          <p className="muted">층을 누르면 방으로 들어가 꾸밀 수 있어요. 모은 별은 건물 위 밤하늘에 떠요.</p>
-        </section>
-        <section className="card stack">
-          <button className="btn primary big" onClick={() => setSheet('photo')}>📸 건물 인증사진 찍기</button>
-          {classroom && <button className="btn wide" onClick={() => nav(`/floor/${classroom.id}`)}>🎬 내 강의 · 다시보기</button>}
-          <button className="btn wide" onClick={() => setSheet('things')}>🧺 내 물건 보기 (보관함)</button>
-          <button className="btn wide" onClick={() => nav('/place/mart')}>⭐ 별마트 가기</button>
-          <button className="btn wide" onClick={() => setSheet('floor')}>층 올리기</button>
-          <button className="btn wide" onClick={() => setSheet('edit')}>이름과 브랜드 색 바꾸기</button>
-          <button className="btn wide" onClick={() => setSheet('share')}>내 건물 보여주기</button>
-          {!isStandalone() && <button className="btn wide" onClick={showInstallGuide}>📱 홈 화면에 앱으로 저장하기</button>}
-        </section>
-        {today?.member_until && (
-          <section className="card tight">
-            <p className="muted">{today.expired ? `이용 기간이 ${fmtFullDay(today.member_until)}에 끝났어요.` : `이용 기간: ${fmtFullDay(today.member_until)}까지`}</p>
-          </section>
-        )}
-        <section className="card tight row between">
-          <span className="muted">{p.nickname}님으로 들어와 있어요</span>
-          <button className="btn small" onClick={() => void signOut()}>로그아웃</button>
-        </section>
+          <ul className="stat-line" aria-label="내 건물 기록">
+            <li><b>{me.stamps}</b>도장</li>
+            <li><b>{me.records}</b>기록</li>
+            <li><b>{me.stars_earned}</b>모은 별</li>
+            <li><b>{me.cheers}</b>응원</li>
+          </ul>
+        </header>
+
+        <nav className="quick" aria-label="자주 쓰는 것">
+          <button onClick={() => setSheet('photo')}><span className="q-ico"><Icon name="camera" size={28} /></span>인증사진</button>
+          {classroom && <button onClick={() => nav(`/floor/${classroom.id}`)}><span className="q-ico"><Icon name="play" size={28} /></span>내 강의</button>}
+          <button onClick={() => nav('/place/mart')}><span className="q-ico"><Icon name="bag" size={28} /></span>별마트</button>
+          <button onClick={() => setSheet('things')}><span className="q-ico"><Icon name="box" size={28} /></span>내 물건</button>
+        </nav>
+
+        <div className="menu">
+          <MenuRow icon="layers" label="층 올리기" value="새 채널 추가" onClick={() => setSheet('floor')} />
+          <MenuRow icon="pencil" label="이름과 브랜드 색" onClick={() => setSheet('edit')} />
+          <MenuRow icon="share" label="내 건물 보여주기" value={p.is_public ? '공개 중' : '이웃만'} onClick={() => setSheet('share')} />
+          {!isStandalone() && <MenuRow icon="phone" label="홈 화면에 앱으로 저장" onClick={showInstallGuide} />}
+        </div>
+
+        <div className="menu">
+          {today?.member_until && (
+            <p className="menu-note">{today.expired ? `이용 기간이 ${fmtFullDay(today.member_until)}에 끝났어요.` : `이용 기간: ${fmtFullDay(today.member_until)}까지`}</p>
+          )}
+          <MenuRow icon="logout" label="로그아웃" value={`${p.nickname}님`} onClick={() => void signOut()} />
+        </div>
         <button className="linkish" onClick={() => setSheet('leave')}>마을 떠나기 (건물 없애기)</button>
       </div>
       {sheet === 'floor' && <AddFloor onClose={() => setSheet(null)} />}
@@ -232,49 +235,52 @@ function MyThings({ onClose }: { onClose: () => void }) {
   const paints = inv.filter((v) => v.items.kind === 'wall_paint')
   const from = (v: InventoryRow) => (v.source === 'shop' ? '' : v.source === 'gift' ? ' · 선물 받음' : ' · 기념품')
 
+  const tile = (v: InventoryRow, at?: { floorId: string; text: string }) => {
+    const body = (
+      <>
+        <span className="good-pic"><Sprite emoji={v.items.emoji} image={sharedUrl(v.items.image_url)} label="" /></span>
+        <b>{v.items.name}</b>
+        <span className="good-sub">{at ? at.text : `${SLOT_LABEL[v.items.slot]}에 놓는 물건`}{from(v)}</span>
+      </>
+    )
+    return at
+      ? <button key={v.id} className="good" onClick={() => nav(`/floor/${at.floorId}`)} aria-label={`${v.items.name}, ${at.text}. 그 방 보기`}>{body}</button>
+      : <div key={v.id} className="good still">{body}</div>
+  }
+
   return (
     <Sheet title={`내 물건 ${objects.length}개`} onClose={onClose}>
-      <div className="stack">
-        <p className="muted">별마트에서 사거나 선물·기념품으로 받은 물건이 모두 여기에 있어요. <b>보관함</b>은 아직 방에 놓지 않은 물건을 넣어 두는 곳이에요.</p>
-
-        <h3>보관함에 있는 물건 {stored.length}개</h3>
-        {stored.length === 0 ? <p className="empty">보관함이 비어 있어요.</p> : (
-          <>
-            <ul className="list">
-              {stored.map((v) => (
-                <li key={v.id}>
-                  <span className="ico"><Sprite emoji={v.items.emoji} image={sharedUrl(v.items.image_url)} label={v.items.name} /></span>
-                  <span className="txt"><b>{v.items.name}</b>{SLOT_LABEL[v.items.slot]}에 놓는 물건{from(v)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="muted small">놓으려면 건물에서 층을 누르고, 방 그림의 ＋ 자리를 눌러 주세요.</p>
-          </>
-        )}
-
-        <h3>방에 놓은 물건 {placed.length}개</h3>
-        {placed.length === 0 ? <p className="empty">아직 방에 놓은 물건이 없어요.</p> : (
-          <ul className="list">
-            {placed.map((v) => (
-              <li key={v.id}>
-                <span className="ico"><Sprite emoji={v.items.emoji} image={sharedUrl(v.items.image_url)} label={v.items.name} /></span>
-                <span className="txt"><b>{v.items.name}</b>{where.get(v.id)!.text}{from(v)}</span>
-                <button className="btn ghost small" onClick={() => nav(`/floor/${where.get(v.id)!.floorId}`)}>그 방 보기</button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {paints.length > 0 && (
-          <>
-            <h3>가진 벽 색 {paints.length}개</h3>
-            <div className="chips">
-              {paints.map((v) => <span key={v.id} className="chip" style={{ cursor: 'default' }}><i className="dotc" style={{ background: v.items.color ?? '#fff', border: '1px solid var(--line)' }} /> {v.items.name}</span>)}
-            </div>
-          </>
-        )}
-        <button className="btn primary wide" onClick={() => nav('/place/mart')}>⭐ 별마트에서 물건 사기</button>
+      <div className="card-head">
+        <h3>보관함</h3>
+        <span className="count">아직 놓지 않은 물건 {stored.length}개</span>
       </div>
+      {stored.length === 0 ? <p className="empty">보관함이 비어 있어요.</p> : (
+        <>
+          <div className="goods">{stored.map((v) => tile(v))}</div>
+          <p className="muted small">놓으려면 건물에서 층을 누르고 [꾸미기]를 눌러 주세요.</p>
+        </>
+      )}
+
+      <div className="card-head">
+        <h3>방에 놓은 물건</h3>
+        <span className="count">{placed.length}개</span>
+      </div>
+      {placed.length === 0 ? <p className="empty">아직 방에 놓은 물건이 없어요.</p> : (
+        <div className="goods">{placed.map((v) => tile(v, where.get(v.id)))}</div>
+      )}
+
+      {paints.length > 0 && (
+        <>
+          <div className="card-head">
+            <h3>가진 벽 색</h3>
+            <span className="count">{paints.length}개</span>
+          </div>
+          <div className="paint-row">
+            {paints.map((v) => <span key={v.id} className="paint-dot" style={{ background: v.items.color ?? '#fff' }} title={v.items.name} role="img" aria-label={v.items.name} />)}
+          </div>
+        </>
+      )}
+      <button className="btn wide" onClick={() => nav('/place/mart')}><Icon name="bag" size={22} /> 별마트 가기</button>
     </Sheet>
   )
 }

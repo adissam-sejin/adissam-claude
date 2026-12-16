@@ -10,6 +10,7 @@ import { Sprite } from '../components/ui'
 import { onSale } from '../components/Decorate'
 import { josa } from '../lib/util'
 import { Loading, Sheet } from '../components/ui'
+import { Icon } from '../components/Icon'
 
 export const SHELF_FLOORS = [
   { key: 'essay', label: '에세이' },
@@ -43,14 +44,16 @@ export default function Place() {
   return (
     <div className="split">
       <div className="sticky stack">
-        <button className="backlink" onClick={() => nav('/town')}>← 우리 마을로</button>
-        <img className="place-art" src={artUrl(`town/${p.art}.webp`)} alt="" />
+        <button className="backlink" onClick={() => nav('/town')} aria-label="우리 마을로 돌아가기"><Icon name="back" size={22} /> 우리 마을</button>
+        <header className="place-head">
+          <img className="place-art" src={artUrl(`town/${p.art}.webp`)} alt="" />
+          <div>
+            <h1 className="on-night">{p.title}</h1>
+            <p className="on-night-sub">{p.sub}</p>
+          </div>
+        </header>
       </div>
       <div className="stack">
-        <section className="card stack">
-          <h1>{p.title}</h1>
-          <p className="muted">{p.sub}</p>
-        </section>
         {kind === 'school' && <School />}
         {kind === 'library' && <Library />}
         {kind === 'museum' && <Museum />}
@@ -86,7 +89,7 @@ function School() {
               <li key={c.id}>
                 {c.thumbnail_url ? <img className="thumb" src={c.thumbnail_url} alt="" /> : <span className="ico" aria-hidden>{c.kind === 'free' ? '🎟️' : '📘'}</span>}
                 <span className="txt"><b>{c.title}</b>{c.kind === 'free' ? '무료특강' : '강의'}{stamped.has(c.id) ? ' · 학점 받음' : ''}</span>
-                {c.product_url && <a className="btn small" href={c.product_url} target="_blank" rel="noreferrer">강의 보러 가기</a>}
+                {c.product_url && <a className="link" href={c.product_url} target="_blank" rel="noreferrer">강의 보기 <Icon name="external" size={16} /></a>}
               </li>
             ))}
           </ul>
@@ -111,9 +114,9 @@ function Library() {
     : shelf.filter((b) => b.category === floor)
   return (
     <section className="card stack">
-      <div className="chips" role="tablist" aria-label="도서관 층">
+      <div className="tabs" role="tablist" aria-label="도서관 층">
         {SHELF_FLOORS.map((f, i) => (
-          <button key={f.key} className={`chip${floor === f.key ? ' on' : ''}`} role="tab" aria-selected={floor === f.key} onClick={() => setFloor(f.key)}>{i + 1}층 {f.label}</button>
+          <button key={f.key} className={floor === f.key ? 'on' : ''} role="tab" aria-selected={floor === f.key} onClick={() => setFloor(f.key)}>{i + 1}층 {f.label}</button>
         ))}
       </div>
       {list.length === 0 ? <p className="empty">이 층은 아직 비어 있어요.</p> : (
@@ -124,7 +127,7 @@ function Library() {
               <b>{b.title}</b>
               {b.author && <span className="muted small">{b.author}</span>}
               {b.note && <span className="muted small">{b.note}</span>}
-              {b.buy_url && <a className="btn small" href={b.buy_url} target="_blank" rel="noreferrer">책 보러 가기</a>}
+              {b.buy_url && <a className="link" href={b.buy_url} target="_blank" rel="noreferrer">책 보기 <Icon name="external" size={16} /></a>}
             </div>
           ))}
         </div>
@@ -205,7 +208,7 @@ function Plaza() {
         <label className="field">한마디 남기기
           <input className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={120} placeholder="예: 오늘도 다들 화이팅이에요!" />
         </label>
-        <button className="btn primary big" disabled={busy || !text.trim()}
+        <button className="btn primary wide" disabled={busy || !text.trim()}
           onClick={() => run(async () => {
             await rpc('add_plaza_note', { p_note: text })
             setText('')
@@ -220,7 +223,7 @@ function Plaza() {
               <li key={n.id}>
                 <span className="txt"><b>{n.profiles.nickname}님 · {fmtDay(n.created_at)}</b>{n.note}</span>
                 {(n.user_id === session?.user.id || isAdmin) && (
-                  <button className="btn ghost small" disabled={busy}
+                  <button className="link quiet" disabled={busy}
                     onClick={() => run(async () => { await rpc('remove_plaza_note', { p_id: n.id }); await loadNotes() })}>
                     {n.user_id === session?.user.id ? '지우기' : '가리기'}
                   </button>
@@ -237,10 +240,10 @@ function Plaza() {
           <article key={p.id} className="post">
             <b>{p.pinned ? '📌 ' : ''}{fmtDay(p.posted_on)}</b>
             <p>{p.body}</p>
-            {p.link && <a className="btn small" href={p.link} target="_blank" rel="noreferrer">자세히 보기</a>}
+            {p.link && <a className="link" href={p.link} target="_blank" rel="noreferrer">자세히 보기 <Icon name="external" size={16} /></a>}
           </article>
         ))}
-        {posts.length > 3 && <button className="btn wide" onClick={() => setMore((v) => !v)}>{more ? '접기' : `지난 소식 ${posts.length - 3}개 더 보기`}</button>}
+        {posts.length > 3 && <button className="link" style={{ justifySelf: 'center' }} onClick={() => setMore((v) => !v)}>{more ? '접기' : `지난 소식 ${posts.length - 3}개 더 보기`}</button>}
       </section>
     </>
   )
@@ -292,37 +295,31 @@ function Mart() {
   return (
     <>
       <section className="card stack">
-        <div className="row between">
-          <b>지금 가진 별</b>
-          <span className="stars-pill">⭐ {balance}</span>
-        </div>
-        <div className="chips" role="tablist">
+        <div className="tabs" role="tablist" aria-label="물건 갈래">
           {MART_GROUPS.map((x) => (
-            <button key={x.key} className={`chip${group === x.key ? ' on' : ''}`} role="tab" aria-selected={group === x.key} onClick={() => setGroup(x.key)}>
-              {x.title} {selling.filter(x.test).length}
+            <button key={x.key} className={group === x.key ? 'on' : ''} role="tab" aria-selected={group === x.key} onClick={() => setGroup(x.key)}>
+              {x.title}<small>{selling.filter(x.test).length}</small>
             </button>
           ))}
         </div>
         <p className="muted small">{g.hint}</p>
         {list.length === 0 && <p className="empty">지금은 파는 물건이 없어요.</p>}
-        <div className="shop-grid">
+        <div className={`goods big${group === 'paint' ? ' paints' : ''}`}>
           {list.map((it) => {
             const n = owned.get(it.id) ?? 0
             return (
-              <button key={it.id} className="shop-item" onClick={() => setPick(it)}>
-                <span className="pic">{it.kind === 'wall_paint' ? <i style={{ background: it.color ?? '#fff' }} /> : <Sprite emoji={it.emoji} image={sharedUrl(it.image_url)} label={it.name} />}</span>
+              <button key={it.id} className={`good${balance < it.price && !(it.kind === 'wall_paint' && n > 0) ? ' dim' : ''}`} onClick={() => setPick(it)} aria-label={`${it.name}, 별 ${it.price}개${n > 0 ? ', 가지고 있어요' : ''}`}>
+                {it.season && <span className="good-tag">{it.season}</span>}
+                {n > 0 && <span className="good-own">{it.kind === 'wall_paint' ? '가짐' : `가짐 ${n}`}</span>}
+                <span className="good-pic">{it.kind === 'wall_paint' ? <i className="paint-chip" style={{ background: it.color ?? '#fff' }} /> : <Sprite emoji={it.emoji} image={sharedUrl(it.image_url)} label="" />}</span>
                 <b>{it.name}</b>
                 <span className="price">⭐ {it.price}</span>
-                {it.season && <span className="tag">{it.season}</span>}
-                {n > 0 && <span className="muted small">{it.kind === 'wall_paint' ? '가지고 있어요' : `${n}개 가지고 있어요`}</span>}
               </button>
             )
           })}
         </div>
-      </section>
-      <section className="card tight stack">
-        <p className="muted">산 물건은 <b>보관함</b>에 들어가요. 내 건물의 방에서 ＋ 자리를 누르면 꺼내 놓을 수 있어요.</p>
-        <button className="btn wide" onClick={() => nav('/building')}>내 건물로 가서 꾸미기</button>
+        <p className="muted small">산 물건은 <b>보관함</b>에 들어가요. 내 건물의 방에서 [꾸미기]를 누르면 꺼내 놓을 수 있어요.</p>
+        <button className="link" style={{ justifySelf: 'center' }} onClick={() => nav('/building')}>내 건물로 가서 꾸미기 <Icon name="chevron" size={16} /></button>
       </section>
       {pick && (() => {
         const has = (owned.get(pick.id) ?? 0) > 0
@@ -330,9 +327,9 @@ function Mart() {
         const enough = balance >= pick.price
         return (
           <Sheet title={pick.name} onClose={() => setPick(null)}>
-            <div className="center" style={{ fontSize: '5rem', lineHeight: 1.1 }}>
+            <div className="good-big">
               {pick.kind === 'wall_paint'
-                ? <i style={{ display: 'inline-block', width: 120, height: 120, borderRadius: 24, background: pick.color ?? '#fff', border: '3px solid var(--line)' }} />
+                ? <i className="paint-chip" style={{ background: pick.color ?? '#fff' }} />
                 : <Sprite emoji={pick.emoji} image={sharedUrl(pick.image_url)} label={pick.name} />}
             </div>
             <p className="center">별 <b>{pick.price}개</b>가 들어요. 지금 가진 별은 {balance}개예요.</p>
@@ -343,7 +340,7 @@ function Mart() {
             ) : (
               <p className="empty">별이 {pick.price - balance}개 모자라요. 기록을 남기면 별이 모여요.</p>
             )}
-            <button className="btn ghost wide" onClick={() => setPick(null)}>다른 물건 보기</button>
+            <button className="link quiet" style={{ justifySelf: 'center' }} onClick={() => setPick(null)}>다른 물건 보기</button>
           </Sheet>
         )
       })()}
